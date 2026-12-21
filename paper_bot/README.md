@@ -54,6 +54,24 @@ How `smart_size` decides how much to bet. Confidence is the model's odds, or the
 | 88-92% | 8% | 8% |
 | under 88% | 7.5% | 7.5% |
 
+## Speed
+
+- **4 checks a second** (`tick_seconds: 0.25`), down from 1.
+- **Live coin prices**: a Coinbase websocket stream (public, no login) pushes every trade within milliseconds. If the stream drops, the bot falls back to asking once a second, and it reconnects by itself.
+- **One Kalshi request per check**: the current market for all 3 coins, plus anything being held or settled, comes back in a single `GET /markets?tickers=...` request. Finding the next market only happens every 30 seconds or when a market closes.
+- **Keep-alive connections**: one HTTPS connection stays open, instead of a new one every request (that saves about 0.1-0.3s each time).
+
+Limits that are still there: Kalshi's own live websocket needs an API key (that means a Kalshi account, 18+), so Kalshi prices still come from asking several times a second. GitHub's servers are also not next to Kalshi's. Professional bots react in milliseconds; this reacts in about a quarter-second.
+
+## Two scores for every trade
+
+Every trade is scored two ways:
+
+- **P&L real**: filled through Kalshi's actual order book, level by level. This is what really trades. Balances use this.
+- **P&L simple**: the same trade with every fill at the best listed price, as if the order book were endless.
+
+The comparison table shows both side by side, plus the difference (**slippage**). Each trade in `trades.csv` also has `ideal_entry`, `ideal_exit` and `pnl_simple`. Backtests use simple fills, since recorded prices only have the best price.
+
 ## Slippage: how the bot measures it and cuts it
 
 - **Realistic fills** (`realistic_fills: true`): every paper buy and sell reads Kalshi's real order book and fills level by level, the way a real order would. Buys never pay more than `max_entry_slippage_cents` (3c) over the asking price. If a sale is bigger than the order book can take, the rest is assumed to sell 5c below the last level, which is deliberately pessimistic.
@@ -97,7 +115,8 @@ Go to **Actions → Kalshi paper bot → Run workflow**. Each run lasts about 5.
 | `max_entry_price_cents` | 95 | Skip if it's above this (too little upside) |
 | `stop_loss_cents` | 70 | Sell if your side's bid drops below 70c (0 = no stop) |
 | `stake_fraction` | 0.10 | Each trade uses 10% of the paper balance |
-| `check_interval_seconds` | 1 | How often to check prices |
+| `tick_seconds` | 0.25 | How often everything runs (4x a second) |
+| `price_stream` | true | Use the live Coinbase stream for coin prices |
 | `realistic_fills` | true | Fill paper trades from the real order book |
 | `max_trades_per_market` | 1 | Scalping versions allow 5 |
 | `include_fees` | true | Charges Kalshi's fees (7% taker formula; 1.75% for limit orders) |

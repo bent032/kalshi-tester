@@ -29,6 +29,9 @@ jobs:
         with:
           python-version: "3.12"
 
+      - name: Install live price stream library
+        run: pip install websocket-client
+
       - name: Tests
         working-directory: paper_bot
         run: python -m unittest -v

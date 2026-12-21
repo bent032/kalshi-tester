@@ -46,17 +46,74 @@ def kraken_price(coin):
     return float(next(iter(res.values()))["c"][0])
 
 
+class CoinbaseStream:
+    """Live price stream from Coinbase's public websocket (no login): every trade
+    arrives within milliseconds, instead of asking for the price once a second.
+    Runs in the background and reconnects by itself. Needs `pip install websocket-client`;
+    without it (or if the stream drops) the bot falls back to asking once a second."""
+    URL = "wss://ws-feed.exchange.coinbase.com"
+
+    def __init__(self, coins, start=True):
+        self.coins = sorted(set(coins))
+        self.prices = {}            # coin -> (received_at, price)
+        self.connected = False
+        self.messages = 0
+        if start:
+            import threading
+            threading.Thread(target=self._run, daemon=True).start()
+
+    def handle(self, raw):
+        d = json.loads(raw)
+        if d.get("type") == "ticker" and d.get("price"):
+            self.prices[d["product_id"].split("-")[0]] = (time.time(), float(d["price"]))
+            self.messages += 1
+
+    def _run(self):
+        try:
+            import websocket   # websocket-client
+        except ImportError:
+            print("price stream: websocket-client not installed, using once-a-second prices", flush=True)
+            return
+        backoff = 1
+        while True:
+            try:
+                ws = websocket.create_connection(self.URL, timeout=15)
+                ws.send(json.dumps({"type": "subscribe", "channels": ["ticker"],
+                                    "product_ids": [f"{c}-USD" for c in self.coins]}))
+                self.connected, backoff = True, 1
+                while True:
+                    self.handle(ws.recv())
+            except Exception as e:
+                self.connected = False
+                print(f"price stream dropped ({e.__class__.__name__}), reconnecting in {backoff}s", flush=True)
+                time.sleep(backoff)
+                backoff = min(30, backoff * 2)
+
+    def latest(self, coin, max_age=10):
+        hit = self.prices.get(coin)
+        if self.connected and hit and time.time() - hit[0] <= max_age:
+            return hit[1]
+        return None
+
+
 class SpotFeed:
     """Latest price per coin + the last 15 minutes of history.
-    Never raises: if both exchanges fail, the price is None and the
-    model-based strategies simply don't trade that second."""
-    def __init__(self, sources=(coinbase_price, kraken_price), ttl=0.9):
-        self.sources, self.ttl = list(sources), ttl
+    Uses the live stream when it's up, otherwise asks Coinbase/Kraken (max once a second).
+    Never raises: if everything fails, the price is None and the model-based
+    strategies simply don't trade that moment."""
+    def __init__(self, sources=(coinbase_price, kraken_price), ttl=0.9, stream=None):
+        self.sources, self.ttl, self.stream = list(sources), ttl, stream
         self.hist = {}       # coin -> deque[(epoch, price)]
         self.last = {}       # coin -> (fetched_at, price)
         self.errors = 0
 
     def get(self, coin, now_epoch):
+        if self.stream:
+            p = self.stream.latest(coin)
+            if p is not None:
+                h = self.hist.setdefault(coin, deque(maxlen=2400))
+                h.append((now_epoch, p))
+                return p
         hit = self.last.get(coin)
         if hit and time.time() - hit[0] < self.ttl:
             return hit[1]
@@ -71,7 +128,7 @@ class SpotFeed:
             self.errors += 1
             return None
         self.last[coin] = (time.time(), price)
-        h = self.hist.setdefault(coin, deque(maxlen=1200))
+        h = self.hist.setdefault(coin, deque(maxlen=2400))
         h.append((now_epoch, price))
         return price
 

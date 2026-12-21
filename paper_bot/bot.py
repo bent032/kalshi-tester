@@ -71,10 +71,19 @@ def build_strategies(base):
 
 
 class CachedData:
-    """Shares Kalshi data between strategies: each market is fetched at most
-    once per second, so 4 strategies don't mean 4x the API calls."""
-    def __init__(self, inner, ttl=0.9):
-        self.inner, self.ttl, self.cache = inner, ttl, {}
+    """Shares Kalshi data between all strategies and keeps requests to a minimum.
+
+    Each tick, refresh() fetches EVERY market the bot cares about (the current
+    market of each coin + anything a strategy holds or is settling) in ONE
+    request, using GET /markets?tickers=a,b,c. Finding which market is the
+    current one (the slower 'open markets' call) only happens every 30 seconds
+    or when a market closes."""
+    def __init__(self, inner, ttl=0.9, discover_every=30):
+        self.inner, self.ttl, self.discover_every = inner, ttl, discover_every
+        self.cache = {}        # key -> (fetched_at, value)
+        self.current = {}      # series -> (discovered_at, [open markets])
+        self.wanted = {}       # ticker -> last time someone asked for it
+        self.series = []
 
     def _cached(self, key, fn):
         hit = self.cache.get(key)
@@ -84,10 +93,44 @@ class CachedData:
         self.cache[key] = (time.time(), val)
         return val
 
+    def refresh(self, series_list=None):
+        """Call once per tick, before the strategies run."""
+        now = time.time()
+        for series in series_list or self.series:
+            disc = self.current.get(series)
+            soonest = None
+            if disc:
+                closes = [parse_time(m.get("close_time")) for m in disc[1]]
+                closes = [c for c in closes if c]
+                soonest = min(closes) if closes else None
+            if (not disc or now - disc[0] > self.discover_every
+                    or (soonest and soonest.timestamp() < now)):
+                markets = self.inner.open_markets(series)
+                self.current[series] = (now, markets)
+            for m in self.current[series][1]:
+                self.wanted.setdefault(m["ticker"], now)
+        # one request for everything we care about right now
+        self.wanted = {t: ts for t, ts in self.wanted.items() if now - ts < 120}
+        tickers = sorted(self.wanted)
+        batch = getattr(self.inner, "markets_by_ticker", None)
+        if tickers and batch:
+            try:
+                for m in batch(tickers):
+                    self.cache[("m", m["ticker"])] = (now, m)
+            except ConnectionError:
+                pass   # fall back to one-at-a-time fetches below
+
     def open_markets(self, series):
-        return self._cached(("open", series), lambda: self.inner.open_markets(series))
+        if series not in self.series:
+            self.series.append(series)
+        disc = self.current.get(series)
+        if not disc:
+            return self._cached(("open", series), lambda: self.inner.open_markets(series))
+        # freshest copy of each open market from this tick's batch
+        return [self.cache.get(("m", m["ticker"]), (0, m))[1] for m in disc[1]]
 
     def market(self, ticker):
+        self.wanted[ticker] = time.time()
         return self._cached(("m", ticker), lambda: self.inner.market(ticker))
 
     def orderbook(self, ticker):
@@ -109,25 +152,63 @@ def parse_time(s):
 # ----------------------------------------------------------------------------
 
 class KalshiData:
+    """Kalshi's public REST API. Keeps one HTTPS connection open per server
+    (keep-alive) instead of reconnecting every request, which saves ~100-300ms."""
     def __init__(self, base_urls, timeout=10):
         self.base_urls = list(base_urls)
         self.timeout = timeout
+        self.conns = {}
+        # behind a proxy (e.g. some sandboxes), plain urllib handles it; GitHub has none
+        self.use_urllib = bool(os.environ.get("HTTPS_PROXY") or os.environ.get("https_proxy"))
+
+    def _get_keepalive(self, base, path_query):
+        import http.client
+        u = urllib.parse.urlsplit(base)
+        conn = self.conns.get(u.netloc)
+        if conn is None:
+            conn = http.client.HTTPSConnection(u.netloc, timeout=self.timeout)
+        try:
+            conn.request("GET", u.path + path_query, headers={
+                "Accept": "application/json", "User-Agent": "paper-bot/1.0", "Connection": "keep-alive"})
+            r = conn.getresponse()
+            body = r.read()
+        except Exception:
+            conn.close()
+            self.conns.pop(u.netloc, None)
+            raise
+        self.conns[u.netloc] = conn
+        if r.status == 429:
+            raise ConnectionError("Kalshi rate limit (429): slowing down")
+        if r.status >= 400:
+            raise urllib.error.URLError(f"HTTP {r.status}")
+        return json.loads(body.decode())
 
     def _get(self, path, params=None):
-        query = ("?" + urllib.parse.urlencode(params)) if params else ""
+        query = ("?" + urllib.parse.urlencode(params, safe=",")) if params else ""
         last_err = None
         for base in self.base_urls:
-            url = base + path + query
             try:
-                req = urllib.request.Request(url, headers={"Accept": "application/json",
-                                                           "User-Agent": "paper-bot/1.0"})
+                if not self.use_urllib:
+                    return self._get_keepalive(base, path + query)
+                req = urllib.request.Request(base + path + query, headers={
+                    "Accept": "application/json", "User-Agent": "paper-bot/1.0"})
                 with urllib.request.urlopen(req, timeout=self.timeout) as r:
                     return json.loads(r.read().decode())
-            except (urllib.error.URLError, TimeoutError, json.JSONDecodeError) as e:
+            except ConnectionError:
+                raise
+            except Exception as e:
                 last_err = e
-                # Move good base URL to the front for next time
                 continue
         raise ConnectionError(f"Kalshi API unreachable: {last_err}")
+
+    def markets_by_ticker(self, tickers):
+        """Up to 100 markets in one request."""
+        out = []
+        for i in range(0, len(tickers), 100):
+            data = self._get("/markets", {"tickers": ",".join(tickers[i:i + 100]),
+                                          "limit": 100})
+            out += data.get("markets", [])
+        return out
 
     def open_markets(self, series_ticker):
         data = self._get("/markets", {"series_ticker": series_ticker,
@@ -318,7 +399,7 @@ class PaperAccount:
 
     # -- actions --
     def buy(self, series, ticker, side, ask, close_time, stake_fraction=None,
-            contracts=None, fee_rate=None):
+            contracts=None, fee_rate=None, ideal_price=None):
         n = contracts if contracts is not None else contracts_for(
             self.balance, stake_fraction or self.cfg["stake_fraction"], ask)
         if n < 1:
@@ -329,6 +410,7 @@ class PaperAccount:
         self.s["balance"] = round(self.s["balance"] - cost - fee, 2)
         pos = {"series": series, "ticker": ticker, "side": side, "contracts": n,
                "entry_cents": ask, "cost": cost, "entry_fee": fee,
+               "ideal_entry": ask if ideal_price is None else ideal_price, "entry_fee_rate": rate,
                "entered_at": now_utc().isoformat(), "close_time": close_time}
         self.s["positions"].append(pos)
         self.s["traded_markets"].append(ticker)
@@ -336,7 +418,7 @@ class PaperAccount:
         self.save()
         return pos
 
-    def close(self, pos, exit_cents, how):
+    def close(self, pos, exit_cents, how, ideal_exit=None):
         n = pos["contracts"]
         proceeds = round(n * exit_cents / 100.0, 2)
         fee = 0.0
@@ -345,9 +427,18 @@ class PaperAccount:
         # Settlement has no fee on Kalshi
         self.s["balance"] = round(self.s["balance"] + proceeds - fee, 2)
         pnl = round(proceeds - fee - pos["cost"] - pos["entry_fee"], 2)
+        # the same trade scored with simple fills: everything at the best listed price
+        ie = pos.get("ideal_entry", pos["entry_cents"])
+        ix = exit_cents if ideal_exit is None else ideal_exit
+        simple_fees = 0.0
+        if self.cfg["include_fees"]:
+            simple_fees = taker_fee(n, ie, pos.get("entry_fee_rate", self.cfg["taker_fee_rate"]))
+            if not how.startswith("settled"):
+                simple_fees += taker_fee(n, ix, self.cfg["taker_fee_rate"])
+        pnl_simple = round(n * (ix - ie) / 100 - simple_fees, 2)
         trade = dict(pos, exit_cents=exit_cents, exit_fee=fee, exit_how=how,
-                     exited_at=now_utc().isoformat(), pnl=pnl,
-                     balance_after=self.s["balance"])
+                     exited_at=now_utc().isoformat(), pnl=pnl, ideal_exit=ix,
+                     pnl_simple=pnl_simple, balance_after=self.s["balance"])
         self.s["positions"].remove(pos)
         self.s["trades"].append(trade)
         self.s["consecutive_losses"] = self.s["consecutive_losses"] + 1 if pnl < 0 else 0
@@ -364,7 +455,7 @@ class Log:
                      "no_ask", "no_bid", "action", "reason", "balance"]
     TRADE_COLS = ["series", "ticker", "side", "contracts", "entry_cents", "cost",
                   "entry_fee", "entered_at", "exit_how", "exit_cents", "exit_fee",
-                  "exited_at", "pnl", "balance_after"]
+                  "exited_at", "pnl", "balance_after", "ideal_entry", "ideal_exit", "pnl_simple"]
 
     def __init__(self, cfg):
         d = cfg["data_dir"]
@@ -425,7 +516,7 @@ class Bot:
         # 3) Look for entries
         for series in self.cfg["series"]:
             sleep = min(sleep, self.scan_series(series))
-        return max(1, sleep)
+        return max(self.cfg.get("tick_seconds", 1), sleep)
 
     def manage_position(self, pos):
         cfg = self.cfg
@@ -453,7 +544,7 @@ class Bot:
             if ex:
                 how, why = ex
                 px = self.sell_price(pos, q)
-                t = self.acct.close(pos, px, how)
+                t = self.acct.close(pos, px, how, ideal_exit=q.get(f"{pos['side']}_bid"))
                 self.last_exit[pos["ticker"]] = now_utc().timestamp()
                 self.log.trade(t)
                 self.log.decision(series=pos["series"], ticker=pos["ticker"],
@@ -583,8 +674,10 @@ class Bot:
             self.say(f"LIMIT ORDER {ticker} {side.upper()} @ {limit}c (ask was {q[f'{side}_ask']}c)")
             return cfg["check_interval_seconds"]
 
+        top = q[f"{side}_ask"]
         n, ask = self.buy_fill(ticker, side, q, stake)
-        pos = self.acct.buy(series, ticker, side, ask, m.get("close_time"), stake, contracts=n)
+        pos = self.acct.buy(series, ticker, side, ask, m.get("close_time"), stake, contracts=n,
+                            ideal_price=top)
         if not pos:
             self.log.decision(series=series, ticker=ticker, seconds_left=int(secs_left),
                               action="WAIT", reason="balance too small for 1 contract",
@@ -642,6 +735,8 @@ class PriceRecorder:
         self.series, self.data = base["series"], data
         self.feed = feed
         self.momentum_weight = base.get("momentum_weight", 0.5)
+        self.tick_seconds = base.get("tick_seconds", 1)
+        self.last_row = {}   # ticker -> epoch of last saved row
         self.live = {}   # ticker -> {"model_p", "mids": deque[(epoch, yes mid)], "jump_z", ...}
         self.coin_z = {}  # coin -> latest jump z
         self.dir = os.path.join(base["data_dir"], "prices")
@@ -687,6 +782,9 @@ class PriceRecorder:
                         z = sig.jump_z(self.feed.history(coin), ep)
                         st["jump_z"] = z
                         self.coin_z[coin] = z
+                    if ep - self.last_row.get(m["ticker"], 0) < 0.95:
+                        continue   # the file keeps 1 row per second; live state updates faster
+                    self.last_row[m["ticker"]] = ep
                     self.buf.append([now.isoformat(timespec="seconds"), series, m["ticker"],
                                      m["close_time"], round(secs, 1), q["yes_bid"],
                                      q["yes_ask"], q["no_bid"], q["no_ask"],
@@ -729,6 +827,7 @@ class PriceRecorder:
         if len(self.live) > 50:   # forget old markets
             for t in list(self.live)[:-20]:
                 del self.live[t]
+                self.last_row.pop(t, None)
         if not self.buf:
             return
         with gzip.open(self.path, "at", newline="") as f:
@@ -754,10 +853,13 @@ def run_all(bots, minutes=None, recorder=None):
                 say("Time limit reached, stopping (state saved).")
                 break
             wait = 30
+            started = time.time()
             try:
                 if recorder:
+                    if hasattr(recorder.data, "refresh"):
+                        recorder.data.refresh(recorder.series)   # one batched request per tick
                     recorder.tick()
-                    wait = 1
+                    wait = recorder.tick_seconds
                 for b in bots:
                     if b.active():
                         wait = min(wait, b.step())
@@ -770,7 +872,8 @@ def run_all(bots, minutes=None, recorder=None):
                     b.log.decision(action="ERROR", reason=str(e)[:200], balance=b.acct.balance)
             if deadline:
                 wait = min(wait, max(0, deadline - time.time()))
-            time.sleep(max(0.2, wait))
+            # keep a steady pace: subtract the time this tick's work took
+            time.sleep(max(0.02, wait - (time.time() - started)))
     finally:
         if recorder:
             recorder.flush()
@@ -802,7 +905,10 @@ def report(acct, title="PAPER RESULTS"):
     early = [x for x in t if not x["exit_how"].startswith("settled")]
     if early:
         print(f"Sold early       : {len(early)}, average sale {sum(x['exit_cents'] for x in early)/len(early):.1f}c")
-    print(f"Total P&L        : ${total:+.2f}  ({100*total/s['starting_balance']:+.1f}%)")
+    simple = sum(x.get("pnl_simple", x["pnl"]) for x in t)
+    print(f"Total P&L        : ${total:+.2f}  ({100*total/s['starting_balance']:+.1f}%)  with real order-book fills")
+    print(f"                   ${simple:+.2f}  ({100*simple/s['starting_balance']:+.1f}%)  with simple fills "
+          f"(slippage cost ${simple - total:.2f})")
     print(f"Avg win / loss   : ${sum(x['pnl'] for x in wins)/max(1,len(wins)):+.2f} / "
           f"${sum(x['pnl'] for x in t if x['pnl']<=0)/max(1,len(t)-len(wins)):+.2f}")
     if s["halted"]:
@@ -813,16 +919,20 @@ def report(acct, title="PAPER RESULTS"):
 def compare(bots):
     for b in bots:
         report(b.acct, f"{b.name}: {b.cfg['description']}")
-    print("\n======================= COMPARISON =======================")
-    print(f"{'strategy':<18}{'trades':>7}{'win %':>8}{'sold':>6}{'P&L':>11}{'balance':>11}")
+    print("\n=================================== COMPARISON ===================================")
+    print("P&L real = filled through Kalshi's real order book.  P&L simple = every fill at the")
+    print("best listed price.  slippage = how much real fills cost compared with simple ones.")
+    print(f"{'strategy':<18}{'trades':>7}{'win %':>7}{'sold':>6}{'P&L real':>11}{'P&L simple':>12}{'slippage':>10}{'balance':>10}")
     for b in bots:
         t = b.acct.s["trades"]
         wins = sum(1 for x in t if x["pnl"] > 0)
         stops = sum(1 for x in t if not x["exit_how"].startswith("settled"))
         pnl = sum(x["pnl"] for x in t)
+        psimple = sum(x.get("pnl_simple", x["pnl"]) for x in t)
         wr = f"{100*wins/len(t):.0f}%" if t else "-"
-        print(f"{b.name:<18}{len(t):>7}{wr:>8}{stops:>6}{pnl:>+11.2f}{b.acct.balance:>11.2f}")
-    print("==========================================================\n")
+        print(f"{b.name:<18}{len(t):>7}{wr:>7}{stops:>6}{pnl:>+11.2f}{psimple:>+12.2f}"
+              f"{psimple - pnl:>10.2f}{b.acct.balance:>10.2f}")
+    print("==================================================================================\n")
 
 
 def main():
@@ -844,8 +954,11 @@ def main():
                     os.remove(p)
         print("All paper accounts reset.")
         return
-    data = CachedData(KalshiData(base["api_base_urls"]))
-    recorder = PriceRecorder(base, data, sig.SpotFeed())
+    data = CachedData(KalshiData(base["api_base_urls"]), ttl=0.2)
+    stream = None
+    if base.get("price_stream", True):
+        stream = sig.CoinbaseStream([sig.coin_for(x) for x in base["series"]])
+    recorder = PriceRecorder(base, data, sig.SpotFeed(stream=stream))
     bots = [Bot(c, data=data, state=recorder) for c in cfgs]
     if a.report:
         compare(bots)

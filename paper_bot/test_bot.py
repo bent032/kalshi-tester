@@ -1,5 +1,5 @@
-"""Offline tests: run with  python -m unittest -v"""
 import json
+"""Offline tests: run with  python -m unittest -v"""
 import os
 import shutil
 import tempfile
@@ -513,6 +513,104 @@ class LiveFlowTests(unittest.TestCase):
         self.data.set(60, 59)
         b.step()
         self.assertEqual(len(b.acct.s["positions"]), 1)
+
+
+class SpeedTests(unittest.TestCase):
+    def test_batched_refresh_one_request(self):
+        class Inner:
+            def __init__(s):
+                s.calls = []
+                close = (datetime.now(timezone.utc) + timedelta(minutes=5)).isoformat()
+                s.mk = {f"KX{c}15M": {"ticker": f"KX{c}15M-T", "close_time": close, "yes_ask": 50}
+                        for c in ("BTC", "ETH", "SOL")}
+
+            def open_markets(s, series):
+                s.calls.append(("open", series))
+                return [dict(s.mk[series])]
+
+            def markets_by_ticker(s, tickers):
+                s.calls.append(("batch", tuple(tickers)))
+                return [dict(m, yes_ask=60) for m in s.mk.values() if m["ticker"] in tickers]
+
+            def market(s, t):
+                s.calls.append(("one", t))
+                return {}
+        inner = Inner()
+        d = bot.CachedData(inner, ttl=10)
+        series = list(inner.mk)
+        d.refresh(series)
+        self.assertEqual([c[0] for c in inner.calls], ["open", "open", "open", "batch"])
+        inner.calls.clear()
+        d.refresh(series)                                  # next tick: no discovery, one batch
+        self.assertEqual([c[0] for c in inner.calls], ["batch"])
+        self.assertEqual(d.open_markets("KXETH15M")[0]["yes_ask"], 60)   # fresh copy from the batch
+        self.assertEqual(d.market("KXSOL15M-T")["yes_ask"], 60)          # served from cache
+        self.assertNotIn("one", [c[0] for c in inner.calls])
+
+    def test_stream_message_and_feed(self):
+        import signals as sig
+        st = sig.CoinbaseStream(["BTC"], start=False)
+        st.handle(json.dumps({"type": "ticker", "product_id": "BTC-USD", "price": "101234.5"}))
+        st.handle(json.dumps({"type": "heartbeat"}))
+        self.assertIsNone(st.latest("BTC"))                # not marked connected yet
+        st.connected = True
+        self.assertEqual(st.latest("BTC"), 101234.5)
+        feed = sig.SpotFeed(sources=[lambda c: 1 / 0], stream=st)
+        self.assertEqual(feed.get("BTC", 1000.0), 101234.5)
+        self.assertEqual(len(feed.history("BTC")), 1)
+        st.connected = False                                # stream down -> REST (which fails here)
+        self.assertIsNone(feed.get("BTC", 1001.0))
+
+    def test_recorder_one_row_per_second(self):
+        tmp = tempfile.mkdtemp()
+        base = make_cfg(tmp)
+        base["series"] = ["KXBTC15M"]
+        close = datetime(2026, 12, 21, 15, 15, tzinfo=timezone.utc)
+        clock = Clock(close - timedelta(seconds=100))
+        orig, bot.now_utc = bot.now_utc, clock
+        try:
+            data = FakeData(close)
+            data.set(90, 89)
+            rec = bot.PriceRecorder(base, data)
+            for k in range(8):                              # 8 ticks, 0.25s apart = 2 seconds
+                clock.t = close - timedelta(seconds=100 - k * 0.25)
+                rec.tick()
+            self.assertEqual(len(rec.buf), 2)
+            self.assertEqual(len(rec.live["KXBTC15M-TEST"]["mids"]), 8)
+        finally:
+            bot.now_utc = orig
+            shutil.rmtree(tmp)
+
+
+class DualScoreTests(unittest.TestCase):
+    def test_real_vs_simple_pnl(self):
+        tmp = tempfile.mkdtemp()
+        cfg = make_cfg(tmp)
+        cfg.update(realistic_fills=True)
+        close = datetime(2026, 12, 21, 15, 15, tzinfo=timezone.utc)
+        clock = Clock(close - timedelta(seconds=120))
+        orig, bot.now_utc = bot.now_utc, clock
+        try:
+            class BookData(FakeData):
+                def orderbook(self, t):
+                    return bot.parse_book({"orderbook": {"yes": [[69, 5], [60, 1000]], "no": [[10, 30], [9, 1000]]}})
+            d = BookData(close)
+            d.set(90, 89)
+            b = bot.Bot(cfg, data=d)
+            b.step()
+            pos = b.acct.s["positions"][0]
+            self.assertEqual(pos["ideal_entry"], 90)
+            self.assertGreater(pos["entry_cents"], 90)
+            clock.t += timedelta(seconds=10)
+            d.set(70, 69)                                   # bid 69 < 70 stop
+            b.step()
+            t = b.acct.s["trades"][0]
+            self.assertEqual(t["ideal_exit"], 69)
+            self.assertLess(t["exit_cents"], 69)            # real sale walked down the book
+            self.assertGreater(t["pnl_simple"], t["pnl"])   # simple fills look better
+        finally:
+            bot.now_utc = orig
+            shutil.rmtree(tmp)
 
 
 class TakeProfitTests(unittest.TestCase):
