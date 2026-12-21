@@ -1,6 +1,8 @@
 {
   "series": [
-    "KXBTC15M"
+    "KXBTC15M",
+    "KXETH15M",
+    "KXSOL15M"
   ],
   "starting_paper_balance": 1000.0,
   "stake_fraction": 0.1,
@@ -15,8 +17,8 @@
   "stale_data_seconds": 10,
   "include_fees": true,
   "taker_fee_rate": 0.07,
-  "daily_loss_limit_fraction": 0.15,
-  "max_consecutive_losses": 3,
+  "daily_loss_limit_fraction": 0,
+  "max_consecutive_losses": 0,
   "stop_after_trades": 100,
   "api_base_urls": [
     "https://api.elections.kalshi.com/trade-api/v2",
@@ -48,6 +50,14 @@
       "description": "same as baseline but only enters in the last 90 seconds",
       "overrides": {
         "entry_window_seconds": 90
+      }
+    },
+    {
+      "name": "last_90s_nostop",
+      "description": "only enters in the last 90 seconds, NO stop loss",
+      "overrides": {
+        "entry_window_seconds": 90,
+        "stop_loss_cents": 0
       }
     }
   ]

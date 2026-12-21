@@ -2,9 +2,9 @@
 
 Paper money only. The bot reads Kalshi's public market data (no API key, no account needed) and keeps a pretend balance. No real orders are ever sent.
 
-## 4 versions tested side by side
+## 5 versions tested side by side
 
-Each version has its own $1,000 paper balance and its own folder in `data/`. They all watch the same markets at the same time. Each one changes just one rule from the baseline:
+Each version has its own $1,000 paper balance and its own folder in `data/`. They all trade Bitcoin, Ethereum and Solana 15-min markets at the same time. Each one changes just one rule from the baseline:
 
 | Version | What's different |
 |---|---|
@@ -12,14 +12,18 @@ Each version has its own $1,000 paper balance and its own folder in `data/`. The
 | `no_stop` | no stop loss: holds every trade until the market ends |
 | `max_90` | 90c max entry instead of 95c |
 | `last_90s` | only enters in the last 90 seconds |
+| `last_90s_nostop` | last 90 seconds and no stop loss |
 
-To add or change a version, edit the `strategies` list at the bottom of `config.json`. `python bot.py --report` prints a comparison table. The first night's results (old rules) are in `data/run1_archive/`.
+To add or change a version, edit the `strategies` list at the bottom of `config.json`. `python bot.py --report` prints a comparison table. Earlier results (old rules) are in `data/run1_archive/` and `data/run2_archive/`.
 
 ## Price recording and backtesting
 
-While it runs, the bot also saves every BTC 15-min market's prices once a second (`data/prices/prices_*.csv.gz`), plus how each market ended (`data/prices/results.csv`). It keeps recording even when every version is paused.
+While it runs, the bot also saves every 15-min market's prices (all 3 coins) once a second (`data/prices/prices_*.csv.gz`), plus how each market ended (`data/prices/results.csv`). It keeps recording even when every version is paused.
 
-`python backtest.py` replays all of that through 48 rule combinations: stop loss (none/60/65/70/75/80), entry window (180/120/90/60 seconds) and max entry (90/95). Each combination puts $100 per trade, with fees included, and the results are ranked by P&L. Every GitHub run prints this table at the end. Options:
+`python backtest.py` replays all of that through 192 rule combinations: stop loss (none/65/70/75), entry window (180/90/60 seconds), max entry (90/95), entry price (81/85), hold (0 or 10 seconds) and calm (off or 15c).
+
+- **hold**: the price has to stay qualified this many seconds before buying, so the bot doesn't buy a quick spike.
+- **calm**: skip the market if the price swung more than this many cents in the last 60 seconds. Each combination puts $100 per trade, with fees included, and the results are ranked by P&L. Every GitHub run prints this table at the end. Options:
 
 ```
 python backtest.py --stops 65,70,75,none --windows 180,90 --caps 95 --entries 81,85
@@ -30,7 +34,7 @@ python backtest.py --trades "stop70 win90 cap95 entry81"    # list that combo's 
 
 | Setting | Default | Meaning |
 |---|---|---|
-| `series` | `["KXBTC15M"]` | Markets to watch. Add more later, e.g. `"KXETH15M"`, `"KXSOL15M"` |
+| `series` | BTC, ETH, SOL | Markets to watch. Add more later, e.g. `"KXETH15M"`, `"KXSOL15M"` |
 | `entry_window_seconds` | 180 | Only trade in the last 3:00 of each 15-min market |
 | `entry_cutoff_seconds` | 30 | Don't open new trades with under 0:30 left |
 | `entry_threshold_cents` | 81 | Buy Yes or No when its price is ≥ 81¢ |
@@ -41,8 +45,8 @@ python backtest.py --trades "stop70 win90 cap95 entry81"    # list that combo's 
 | `position_check_interval_seconds` | 1 | How often to check the stop loss while holding |
 | `starting_paper_balance` | 1000 | Fake starting money |
 | `include_fees` | true | Charges Kalshi's taker fee so results are realistic |
-| `daily_loss_limit_fraction` | 0.15 | Stop for the day after losing 15% |
-| `max_consecutive_losses` | 3 | Pause after 3 losses in a row (restart with `--resume`) |
+| `daily_loss_limit_fraction` | 0 (off) | Stop for the day after losing this share (e.g. 0.15) |
+| `max_consecutive_losses` | 0 (off) | Pause after this many losses in a row (restart with `--resume`) |
 | `stop_after_trades` | 100 | End the test after 100 closed trades |
 
 Rules that aren't in the table: the bot makes one trade per market and never re-enters, even after a stop loss. It skips the market if both sides show ≥ 81¢. If it can't reach Kalshi, it stops trading and tries again.

@@ -395,11 +395,11 @@ class Bot:
             return True
         if len(s["trades"]) >= cfg["stop_after_trades"] and not s["positions"]:
             s["halted"] = f"done: reached {cfg['stop_after_trades']} trades"
-        elif s["consecutive_losses"] >= cfg["max_consecutive_losses"]:
+        elif cfg["max_consecutive_losses"] and s["consecutive_losses"] >= cfg["max_consecutive_losses"]:
             s["halted"] = f"paused: {s['consecutive_losses']} losses in a row (run with --resume)"
         else:
             loss = s["day_start_balance"] - self.acct.equity_estimate()
-            if loss >= s["day_start_balance"] * cfg["daily_loss_limit_fraction"]:
+            if cfg["daily_loss_limit_fraction"] and loss >= s["day_start_balance"] * cfg["daily_loss_limit_fraction"]:
                 s["halted"] = f"daily loss limit hit (-${loss:.2f}); resumes tomorrow UTC"
         if s["halted"]:
             self.acct.save()

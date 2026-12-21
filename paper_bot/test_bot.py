@@ -155,6 +155,7 @@ class SimulationTests(unittest.TestCase):
         self.assertEqual(self.b.acct.s["positions"], [])
 
     def test_pause_after_three_losses(self):
+        self.b.cfg["max_consecutive_losses"] = 3
         self.b.acct.s["consecutive_losses"] = 3
         self.at(120)
         self.data.set(90, 89)
@@ -195,8 +196,8 @@ class StrategyTests(unittest.TestCase):
             b.step()
 
     def test_four_strategies_with_own_folders(self):
-        self.assertEqual(set(self.cfgs), {"baseline", "no_stop", "max_90", "last_90s"})
-        self.assertEqual(len({c["data_dir"] for c in self.cfgs.values()}), 4)
+        self.assertEqual(set(self.cfgs), {"baseline", "no_stop", "max_90", "last_90s", "last_90s_nostop"})
+        self.assertEqual(len({c["data_dir"] for c in self.cfgs.values()}), 5)
         self.assertEqual(self.cfgs["baseline"]["max_entry_price_cents"], 95)
         self.assertEqual(self.cfgs["max_90"]["max_entry_price_cents"], 90)
 
@@ -207,6 +208,7 @@ class StrategyTests(unittest.TestCase):
         self.step_all()
         held = {n for n, b in self.bots.items() if b.acct.s["positions"]}
         self.assertEqual(held, {"baseline", "no_stop"})
+        self.bots.pop("last_90s_nostop")
         # price crashes to 50: baseline stops out, no_stop keeps holding
         self.at(120)
         self.data.set(51, 50)
@@ -237,6 +239,7 @@ class RecorderAndBacktestTests(unittest.TestCase):
 
     def test_record_then_backtest(self):
         import backtest
+        self.base["series"] = ["KXBTC15M"]
         rec = bot.PriceRecorder(self.base, self.data)
         # 150s left: yes 90; 100s left: crash to yes bid 60; 60s left: recovers; settles YES
         path = [(170, 70, 69), (150, 90, 89), (120, 88, 87), (100, 61, 60), (60, 92, 91), (40, 97, 96)]
@@ -258,6 +261,38 @@ class RecorderAndBacktestTests(unittest.TestCase):
         self.assertEqual(nostop["how"], "settled_win")
         late = backtest.simulate(rows, result, {"stop": 70, "window": 90, "cap": 95, "entry": 81})
         self.assertEqual((late["entry"], late["how"]), (92, "settled_win"))
+
+
+class FilterTests(unittest.TestCase):
+    def rows(self, path):
+        # path: list of (seconds_left, yes_ask)
+        return [(secs, {"yes_ask": a, "yes_bid": a - 1, "no_ask": 101 - a, "no_bid": 100 - a})
+                for secs, a in path]
+
+    def test_hold_skips_spike(self):
+        import backtest
+        rows = self.rows([(150, 70), (149, 85), (148, 70)] + [(s, 70) for s in range(147, 100, -1)]
+                         + [(s, 88) for s in range(100, 80, -1)])
+        r = {"stop": None, "window": 180, "cap": 95, "entry": 81}
+        self.assertEqual(backtest.simulate(rows, "yes", dict(r, hold=0))["secs_left"], 149)
+        self.assertEqual(backtest.simulate(rows, "yes", dict(r, hold=10))["secs_left"], 90)
+
+    def test_calm_skips_swingy(self):
+        import backtest
+        swingy = self.rows([(s, 40 if s % 20 < 10 else 90) for s in range(200, 30, -1)])
+        steady = self.rows([(s, 90) for s in range(200, 30, -1)])
+        r = {"stop": None, "window": 180, "cap": 95, "entry": 81, "calm": 15}
+        self.assertIsNone(backtest.simulate(swingy, "yes", r))
+        self.assertIsNotNone(backtest.simulate(steady, "yes", r))
+
+    def test_pauses_off_when_zero(self):
+        tmp = tempfile.mkdtemp()
+        cfg = make_cfg(tmp)
+        self.assertEqual(cfg["max_consecutive_losses"], 0)
+        b = bot.Bot(cfg, data=FakeData(datetime(2030, 1, 1, tzinfo=timezone.utc)))
+        b.acct.s["consecutive_losses"] = 10
+        self.assertFalse(b.check_halts())
+        shutil.rmtree(tmp)
 
 
 if __name__ == "__main__":

@@ -9,7 +9,12 @@ trade (fees included), so the results compare fairly.
   python backtest.py --stops 65,70,75,none   only these stop losses
   python backtest.py --windows 180,90 --caps 95 --entries 81,85
   python backtest.py --top 50                show more rows
+  python backtest.py --holds 0,5,10,20 --calms none,10,15,25
+  python backtest.py --series KXBTC15M          one coin only
   python backtest.py --trades "stop70 win90 cap95 entry81"   list one combo's trades
+
+hold = price must stay qualified this many seconds before buying (filters spikes)
+calm = skip the market if the price swung more than this many cents in the last 60s
 
 Rules match the live bot: buy the first second the Yes or No ask is
 >= entry and <= cap, with "window" seconds or less left and more than
@@ -34,7 +39,7 @@ def num(x):
     return float(x) if x not in (None, "", "None") else None
 
 
-def load(prices_dir):
+def load(prices_dir, series=None):
     results = {}
     rpath = os.path.join(prices_dir, "results.csv")
     if os.path.exists(rpath):
@@ -46,6 +51,8 @@ def load(prices_dir):
         try:
             with gzip.open(path, "rt", newline="") as f:
                 for r in csv.DictReader(f):
+                    if float(r["seconds_left"]) > 300 or (series and r["series"] not in series):
+                        continue
                     ticks[r["ticker"]].append((
                         float(r["seconds_left"]),
                         {k: num(r[k]) for k in ("yes_bid", "yes_ask", "no_bid", "no_ask")}))
@@ -62,13 +69,22 @@ def load(prices_dir):
 def simulate(rows, result, rule, fee_rate=0.07, stake=100.0, cutoff=30):
     """Returns a trade dict or None if the rule never entered this market."""
     entry_i = side = None
+    cfg = {"entry_threshold_cents": rule["entry"], "max_entry_price_cents": rule["cap"]}
+    hold, calm = rule.get("hold", 0), rule.get("calm")
+    since_secs = since_side = None
     for i, (secs, q) in enumerate(rows):
-        if cutoff < secs <= rule["window"]:
-            s, _ = bot.pick_entry(q, {"entry_threshold_cents": rule["entry"],
-                                      "max_entry_price_cents": rule["cap"]})
-            if s:
-                entry_i, side = i, s
-                break
+        if not (cutoff < secs <= rule["window"]):
+            since_secs = since_side = None
+            continue
+        s, _ = bot.pick_entry(q, cfg)
+        if s != since_side:                    # qualification started, changed or stopped
+            since_secs, since_side = (secs, s) if s else (None, None)
+        if not s or since_secs - secs < hold:  # not qualified long enough yet
+            continue
+        if calm is not None and swing(rows, i) > calm:
+            continue                           # price moved too much in the last 60s
+        entry_i, side = i, s
+        break
     if entry_i is None:
         return None
     ask = rows[entry_i][1][f"{side}_ask"]
@@ -92,9 +108,27 @@ def simulate(rows, result, rule, fee_rate=0.07, stake=100.0, cutoff=30):
             "how": exit_how, "pnl": round(pnl, 2)}
 
 
+def swing(rows, i, lookback=60):
+    """How far the Yes price moved (high minus low) in the `lookback` seconds before rows[i]."""
+    now = rows[i][0]
+    vals = []
+    for secs, q in rows[max(0, i - lookback * 2):i + 1]:
+        if secs - now <= lookback:
+            mid = q.get("yes_ask") if q.get("yes_bid") is None else (
+                q["yes_bid"] if q.get("yes_ask") is None else (q["yes_bid"] + q["yes_ask"]) / 2)
+            if mid is not None:
+                vals.append(mid)
+    return max(vals) - min(vals) if vals else 0
+
+
 def rule_name(r):
     stop = "nostop" if r["stop"] is None else f"stop{r['stop']:g}"
-    return f"{stop} win{r['window']} cap{r['cap']:g} entry{r['entry']:g}"
+    name = f"{stop} win{r['window']} cap{r['cap']:g} entry{r['entry']:g}"
+    if r.get("hold"):
+        name += f" hold{r['hold']:g}"
+    if r.get("calm") is not None:
+        name += f" calm{r['calm']:g}"
+    return name
 
 
 def parse_list(s, allow_none=False):
@@ -107,25 +141,29 @@ def parse_list(s, allow_none=False):
 
 def main():
     ap = argparse.ArgumentParser(description="Backtest on recorded Kalshi prices")
-    ap.add_argument("--stops", default="none,60,65,70,75,80")
-    ap.add_argument("--windows", default="180,120,90,60")
+    ap.add_argument("--stops", default="none,65,70,75")
+    ap.add_argument("--windows", default="180,90,60")
     ap.add_argument("--caps", default="90,95")
-    ap.add_argument("--entries", default="81")
+    ap.add_argument("--entries", default="81,85")
+    ap.add_argument("--holds", default="0,10", help="seconds the price must stay qualified before buying")
+    ap.add_argument("--calms", default="none,15", help="skip if the price swung more than this (c) in the last 60s")
+    ap.add_argument("--series", help="only these coins, e.g. KXBTC15M,KXETH15M")
     ap.add_argument("--top", type=int, default=20)
     ap.add_argument("--trades", help="list every trade for one combo, e.g. 'stop70 win90 cap95 entry81'")
     ap.add_argument("--data", default=os.path.join(HERE, "data", "prices"))
     a = ap.parse_args()
 
-    markets = load(a.data)
+    markets = load(a.data, a.series.split(",") if a.series else None)
     if not markets:
         print("No recorded markets with results yet. Let the bot run for a while first.")
         return
     secs = sum(len(r) for r, _ in markets.values())
     print(f"\nReplaying {len(markets)} markets ({secs:,} price snapshots), $100 per trade, fees included\n")
 
-    rules = [{"stop": s, "window": int(w), "cap": c, "entry": e}
-             for s, w, c, e in product(parse_list(a.stops, True), parse_list(a.windows),
-                                       parse_list(a.caps), parse_list(a.entries))]
+    rules = [{"stop": s, "window": int(w), "cap": c, "entry": e, "hold": h, "calm": cm}
+             for s, w, c, e, h, cm in product(
+                 parse_list(a.stops, True), parse_list(a.windows), parse_list(a.caps),
+                 parse_list(a.entries), parse_list(a.holds), parse_list(a.calms, True))]
     rows = []
     for r in rules:
         trades = [t for t in (simulate(rw, res, r) for rw, res in markets.values()) if t]
@@ -147,9 +185,9 @@ def main():
             "avg_loss": sum(t["pnl"] for t in losses) / len(losses) if losses else 0,
         })
     rows.sort(key=lambda x: -x["pnl"])
-    print(f"{'rules':<32}{'trades':>7}{'win %':>7}{'stops':>6}{'P&L':>10}{'avg win':>9}{'avg loss':>10}")
+    print(f"{'rules':<46}{'trades':>7}{'win %':>7}{'stops':>6}{'P&L':>10}{'avg win':>9}{'avg loss':>10}")
     for x in rows[:a.top]:
-        print(f"{x['name']:<32}{x['trades']:>7}{x['win']:>6.0f}%{x['stops']:>6}"
+        print(f"{x['name']:<46}{x['trades']:>7}{x['win']:>6.0f}%{x['stops']:>6}"
               f"{x['pnl']:>+10.2f}{x['avg_win']:>+9.2f}{x['avg_loss']:>+10.2f}")
     if len(rows) > a.top:
         print(f"... {len(rows) - a.top} more (use --top {len(rows)})")
