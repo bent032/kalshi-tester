@@ -13,8 +13,8 @@ Paper money only. The bot reads Kalshi's public market data (no API key, no acco
 | `max_entry_price_cents` | 95 | Skip if it's above this (too little upside) |
 | `stop_loss_cents` | 65 | Sell right away if your side's bid drops below 65¢ |
 | `stake_fraction` | 0.10 | Each trade uses 10% of the paper balance |
-| `check_interval_seconds` | 15 | How often to re-check prices while waiting to enter |
-| `position_check_interval_seconds` | 3 | How often to check the stop loss while holding |
+| `check_interval_seconds` | 1 | How often to re-check prices while waiting to enter |
+| `position_check_interval_seconds` | 1 | How often to check the stop loss while holding |
 | `starting_paper_balance` | 1000 | Fake starting money |
 | `include_fees` | true | Charges Kalshi's taker fee so results are realistic |
 | `daily_loss_limit_fraction` | 0.15 | Stop for the day after losing 15% |
