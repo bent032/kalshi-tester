@@ -220,5 +220,45 @@ class StrategyTests(unittest.TestCase):
         self.assertEqual(self.bots["no_stop"].acct.s["trades"][0]["exit_how"], "settled_win")
 
 
+class RecorderAndBacktestTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp()
+        self.base = make_cfg(self.tmp)
+        self.start = datetime(2026, 12, 21, 15, 0, tzinfo=timezone.utc)
+        self.close = self.start + timedelta(minutes=15)
+        self.clock = Clock(self.start)
+        self._orig = bot.now_utc
+        bot.now_utc = self.clock
+        self.data = FakeData(self.close)
+
+    def tearDown(self):
+        bot.now_utc = self._orig
+        shutil.rmtree(self.tmp)
+
+    def test_record_then_backtest(self):
+        import backtest
+        rec = bot.PriceRecorder(self.base, self.data)
+        # 150s left: yes 90; 100s left: crash to yes bid 60; 60s left: recovers; settles YES
+        path = [(170, 70, 69), (150, 90, 89), (120, 88, 87), (100, 61, 60), (60, 92, 91), (40, 97, 96)]
+        for secs, ask, bid in path:
+            self.clock.t = self.close - timedelta(seconds=secs)
+            self.data.set(ask, bid)
+            rec.tick()
+        self.data.m.update(status="settled", result="yes")
+        self.clock.t = self.close + timedelta(seconds=30)
+        rec.tick()
+        rec.flush()
+        markets = backtest.load(rec.dir)
+        self.assertEqual(len(markets), 1)
+        rows, result = markets["KXBTC15M-TEST"]
+        self.assertEqual((len(rows), result), (6, "yes"))
+        stop70 = backtest.simulate(rows, result, {"stop": 70, "window": 180, "cap": 95, "entry": 81})
+        self.assertEqual((stop70["entry"], stop70["how"], stop70["exit"]), (90, "stop_loss", 60))
+        nostop = backtest.simulate(rows, result, {"stop": None, "window": 180, "cap": 95, "entry": 81})
+        self.assertEqual(nostop["how"], "settled_win")
+        late = backtest.simulate(rows, result, {"stop": 70, "window": 90, "cap": 95, "entry": 81})
+        self.assertEqual((late["entry"], late["how"]), (92, "settled_win"))
+
+
 if __name__ == "__main__":
     unittest.main()

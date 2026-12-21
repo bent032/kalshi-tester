@@ -8,7 +8,7 @@
   "entry_cutoff_seconds": 30,
   "entry_threshold_cents": 81,
   "max_entry_price_cents": 95,
-  "stop_loss_cents": 65,
+  "stop_loss_cents": 70,
   "check_interval_seconds": 1,
   "position_check_interval_seconds": 1,
   "idle_interval_seconds": 30,
@@ -26,7 +26,7 @@
   "strategies": [
     {
       "name": "baseline",
-      "description": "81c entry, 95c max, 65c stop loss, last 3 min",
+      "description": "81c entry, 95c max, 70c stop loss, last 3 min",
       "overrides": {}
     },
     {

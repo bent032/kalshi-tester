@@ -42,6 +42,11 @@ jobs:
         working-directory: paper_bot
         run: python bot.py --report
 
+      - name: Backtest on all recorded prices
+        if: always()
+        working-directory: paper_bot
+        run: python backtest.py
+
       - name: Save paper account + logs to repo
         if: always()
         run: |

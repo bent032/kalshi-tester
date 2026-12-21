@@ -24,6 +24,7 @@ Run:   python bot.py                 (runs until stopped / 100 trades)
 
 import argparse
 import csv
+import gzip
 import json
 import math
 import os
@@ -475,30 +476,108 @@ class Bot:
         return not (h and not h.startswith("daily") and not self.acct.s["positions"])
 
 
-def run_all(bots, minutes=None):
+class PriceRecorder:
+    """Saves every market's prices once a second, plus how each market ended,
+    so backtest.py can replay them later through any rules.
+      data/prices/prices_<run start>.csv.gz   one row per market per second
+      data/prices/results.csv                 ticker, close time, YES/NO result"""
+    COLS = ["time", "series", "ticker", "close_time", "seconds_left",
+            "yes_bid", "yes_ask", "no_bid", "no_ask"]
+
+    def __init__(self, base, data):
+        self.series, self.data = base["series"], data
+        self.dir = os.path.join(base["data_dir"], "prices")
+        os.makedirs(self.dir, exist_ok=True)
+        self.path = os.path.join(self.dir, f"prices_{now_utc():%Y%m%dT%H%M%SZ}.csv.gz")
+        self.results_path = os.path.join(self.dir, "results.csv")
+        self.done = set()
+        if os.path.exists(self.results_path):
+            with open(self.results_path) as f:
+                self.done = {r["ticker"] for r in csv.DictReader(f)}
+        else:
+            with open(self.results_path, "w", newline="") as f:
+                csv.writer(f).writerow(["ticker", "series", "close_time", "result"])
+        self.buf, self.header_written = [], False
+        self.pending, self.last_poll, self.last_flush = {}, {}, time.time()
+
+    def tick(self):
+        now = now_utc()
+        for series in self.series:
+            for m in self.data.open_markets(series):
+                close = parse_time(m.get("close_time"))
+                if not close:
+                    continue
+                secs = (close - now).total_seconds()
+                if 0 < secs <= 960:   # the current 15-min market
+                    q = quote(m)
+                    self.buf.append([now.isoformat(timespec="seconds"), series, m["ticker"],
+                                     m["close_time"], round(secs, 1), q["yes_bid"],
+                                     q["yes_ask"], q["no_bid"], q["no_ask"]])
+                    if m["ticker"] not in self.done:
+                        self.pending[m["ticker"]] = (series, m["close_time"], close)
+        # look up results of markets that have closed
+        for ticker, (series, close_s, close) in list(self.pending.items()):
+            if (now - close).total_seconds() < 5 or time.time() - self.last_poll.get(ticker, 0) < 10:
+                continue
+            self.last_poll[ticker] = time.time()
+            res = (self.data.market(ticker).get("result") or "").lower()
+            if res in ("yes", "no"):
+                with open(self.results_path, "a", newline="") as f:
+                    csv.writer(f).writerow([ticker, series, close_s, res])
+                self.done.add(ticker)
+                del self.pending[ticker]
+            elif (now - close).total_seconds() > 3600:
+                del self.pending[ticker]   # give up after an hour
+        if time.time() - self.last_flush >= 60:
+            self.flush()
+
+    def flush(self):
+        self.last_flush = time.time()
+        if not self.buf:
+            return
+        with gzip.open(self.path, "at", newline="") as f:
+            w = csv.writer(f)
+            if not self.header_written:
+                w.writerow(self.COLS)
+                self.header_written = True
+            w.writerows(self.buf)
+        self.buf = []
+
+
+def run_all(bots, minutes=None, recorder=None):
     deadline = time.time() + minutes * 60 if minutes else None
     for b in bots:
         b.say(f"started | {b.cfg['description']} | balance ${b.acct.balance:.2f}")
+    if recorder:
+        say(f"recording prices every second to {os.path.relpath(recorder.path, HERE)}")
     errors = 0
-    while any(b.active() for b in bots):
-        if deadline and time.time() >= deadline:
-            say("Time limit reached, stopping (state saved).")
-            break
-        wait = 30
-        try:
-            for b in bots:
-                if b.active():
-                    wait = min(wait, b.step())
-            errors = 0
-        except (ConnectionError, KeyError, ValueError) as e:
-            errors += 1
-            wait = min(60, 5 * errors)
-            say(f"ERROR ({errors} in a row): {e} -- no trading, retrying in {wait}s")
-            for b in bots:
-                b.log.decision(action="ERROR", reason=str(e)[:200], balance=b.acct.balance)
-        if deadline:
-            wait = min(wait, max(0, deadline - time.time()))
-        time.sleep(max(0.2, wait))
+    try:
+        # keep going while any strategy can trade, or forever if we're recording prices
+        while recorder or any(b.active() for b in bots):
+            if deadline and time.time() >= deadline:
+                say("Time limit reached, stopping (state saved).")
+                break
+            wait = 30
+            try:
+                if recorder:
+                    recorder.tick()
+                    wait = 1
+                for b in bots:
+                    if b.active():
+                        wait = min(wait, b.step())
+                errors = 0
+            except (ConnectionError, KeyError, ValueError) as e:
+                errors += 1
+                wait = min(60, 5 * errors)
+                say(f"ERROR ({errors} in a row): {e} -- no trading, retrying in {wait}s")
+                for b in bots:
+                    b.log.decision(action="ERROR", reason=str(e)[:200], balance=b.acct.balance)
+            if deadline:
+                wait = min(wait, max(0, deadline - time.time()))
+            time.sleep(max(0.2, wait))
+    finally:
+        if recorder:
+            recorder.flush()
     compare(bots)
 
 
@@ -577,7 +656,7 @@ def main():
             b.acct.s["consecutive_losses"] = 0
             b.acct.save()
         print("Halts cleared.")
-    run_all(bots, minutes=a.minutes)
+    run_all(bots, minutes=a.minutes, recorder=PriceRecorder(base, data))
 
 
 if __name__ == "__main__":

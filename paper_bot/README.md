@@ -8,12 +8,23 @@ Each version has its own $1,000 paper balance and its own folder in `data/`. The
 
 | Version | What's different |
 |---|---|
-| `baseline` | 81c entry, 95c max, 65c stop loss, enters in the last 3 min |
+| `baseline` | 81c entry, 95c max, 70c stop loss, enters in the last 3 min |
 | `no_stop` | no stop loss: holds every trade until the market ends |
 | `max_90` | 90c max entry instead of 95c |
 | `last_90s` | only enters in the last 90 seconds |
 
 To add or change a version, edit the `strategies` list at the bottom of `config.json`. `python bot.py --report` prints a comparison table. The first night's results (old rules) are in `data/run1_archive/`.
+
+## Price recording and backtesting
+
+While it runs, the bot also saves every BTC 15-min market's prices once a second (`data/prices/prices_*.csv.gz`), plus how each market ended (`data/prices/results.csv`). It keeps recording even when every version is paused.
+
+`python backtest.py` replays all of that through 48 rule combinations: stop loss (none/60/65/70/75/80), entry window (180/120/90/60 seconds) and max entry (90/95). Each combination puts $100 per trade, with fees included, and the results are ranked by P&L. Every GitHub run prints this table at the end. Options:
+
+```
+python backtest.py --stops 65,70,75,none --windows 180,90 --caps 95 --entries 81,85
+python backtest.py --trades "stop70 win90 cap95 entry81"    # list that combo's trades
+```
 
 ## Base rules (all editable in `config.json`)
 
@@ -24,7 +35,7 @@ To add or change a version, edit the `strategies` list at the bottom of `config.
 | `entry_cutoff_seconds` | 30 | Don't open new trades with under 0:30 left |
 | `entry_threshold_cents` | 81 | Buy Yes or No when its price is ≥ 81¢ |
 | `max_entry_price_cents` | 95 | Skip if it's above this (too little upside) |
-| `stop_loss_cents` | 65 | Sell right away if your side's bid drops below 65¢ |
+| `stop_loss_cents` | 70 | Sell right away if your side's bid drops below 65¢ |
 | `stake_fraction` | 0.10 | Each trade uses 10% of the paper balance |
 | `check_interval_seconds` | 1 | How often to re-check prices while waiting to enter |
 | `position_check_interval_seconds` | 1 | How often to check the stop loss while holding |
