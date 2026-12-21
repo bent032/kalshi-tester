@@ -19,7 +19,8 @@ Favorite rules (the original strategy):
   calm   skip if the price swung more than this many cents in the last 60s
   model  only buy if the coin-price model gives the side at least this chance
 Underdog rules: buy the cheap side (<= max) when the market swung >= swing in
-  the last 60s; tp = sell when the price multiplies by this (none = hold).
+  the last 60s; tp = sell when the price hits 2x/3x/... what it paid, or a fixed
+  price like 50c (none = hold to the end).
 Predict rules: buy whichever side the coin-price model says is underpriced:
   model odds >= prob and at least `edge` cents above the price (50-95c).
 """
@@ -169,7 +170,7 @@ def simulate(rows, result, rule, pick=None, fee_rate=0.07, stake=100.0, cutoff=3
         bid = r[1].get(f"{side}_bid")
         if bid is None:
             continue
-        if tp and bid >= min(99, ask * tp):
+        if tp and bid >= min(99, tp_price(tp, ask)):
             exit_how, exit_px = "take_profit", bid
         elif stop is not None and bid < stop:
             exit_how, exit_px = "stop_loss", bid
@@ -182,6 +183,13 @@ def simulate(rows, result, rule, pick=None, fee_rate=0.07, stake=100.0, cutoff=3
     pnl = n * exit_px / 100 - exit_fee - cost
     return {"side": side, "secs_left": rows[entry_i][0], "entry": ask, "exit": exit_px,
             "how": exit_how, "pnl": round(pnl, 2)}
+
+
+def tp_price(tp, ask):
+    """tp like 3 (= 3x the entry price) or "50c" (= a fixed 50c)."""
+    if isinstance(tp, str) and tp.endswith("c"):
+        return float(tp[:-1])
+    return ask * tp
 
 
 def fav_name(r):
@@ -197,7 +205,9 @@ def fav_name(r):
 
 
 def dog_name(r):
-    return f"underdog max{r['max']:g} swing{r['swing']:g} tp{'none' if r['tp'] is None else format(r['tp'], 'g')}"
+    tp = r["tp"]
+    tp = "none" if tp is None else (tp if isinstance(tp, str) else f"{tp:g}x")
+    return f"underdog max{r['max']:g} swing{r['swing']:g} tp{tp}"
 
 
 def pred_name(r):
@@ -209,6 +219,14 @@ def parse_list(s, allow_none=False):
     for x in s.split(","):
         x = x.strip().lower()
         out.append(None if allow_none and x in ("none", "no") else float(x))
+    return out
+
+
+def parse_tps(s):
+    out = []
+    for x in s.split(","):
+        x = x.strip().lower()
+        out.append(None if x in ("none", "no") else (x if x.endswith("c") else float(x)))
     return out
 
 
@@ -301,7 +319,8 @@ def main():
     ap.add_argument("--models", default="none,0.9")
     ap.add_argument("--dog-max", default="10,15")
     ap.add_argument("--dog-swing", default="20,30")
-    ap.add_argument("--dog-tp", default="none,2,3")
+    ap.add_argument("--dog-tp", default="none,2,3,4,5,6,8,50c,80c",
+                    help="take profit: a multiple (3 = 3x entry) or a price (50c)")
     ap.add_argument("--pred-prob", default="0.75,0.85")
     ap.add_argument("--pred-edge", default="5,10")
     ap.add_argument("--series", help="only these coins, e.g. KXBTC15M,KXETH15M")
@@ -325,7 +344,7 @@ def main():
                parse_list(a.entries), parse_list(a.holds), parse_list(a.calms, True), models)]
     dog = [{"max": m, "swing": s, "tp": tp, "window": 180, "stop": None}
            for m, s, tp in product(parse_list(a.dog_max), parse_list(a.dog_swing),
-                                   parse_list(a.dog_tp, True))]
+                                   parse_tps(a.dog_tp))]
     pred = [{"prob": p, "edge": e, "window": 180, "stop": None}
             for p, e in product(parse_list(a.pred_prob), parse_list(a.pred_edge))] if has_model else []
 

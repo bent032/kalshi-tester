@@ -378,14 +378,16 @@ class Bot:
 
         if secs_left > 0 and m.get("status", "open") in ("open", "active"):
             q = quote(m)
-            tp = cfg.get("take_profit_multiple")
+            tp_mult, tp_cents = cfg.get("take_profit_multiple"), cfg.get("take_profit_cents")
+            targets = ([pos["entry_cents"] * tp_mult] if tp_mult else []) + ([tp_cents] if tp_cents else [])
+            tp_at = min(99, min(targets)) if targets else None
             tbid = q.get(f"{pos['side']}_bid")
-            if tp and tbid is not None and tbid >= min(99, pos["entry_cents"] * tp):
+            if tp_at and tbid is not None and tbid >= tp_at:
                 t = self.acct.close(pos, tbid, "take_profit")
                 self.log.trade(t)
                 self.log.decision(series=pos["series"], ticker=pos["ticker"],
                                   seconds_left=int(secs_left), action="TAKE_PROFIT",
-                                  reason=f"{pos['side']} bid {tbid}c >= {tp}x entry {pos['entry_cents']}c",
+                                  reason=f"{pos['side']} bid {tbid}c >= take-profit {tp_at:g}c (entry {pos['entry_cents']}c)",
                                   balance=self.acct.balance, **q)
                 self.say(f"TAKE PROFIT {pos['ticker']} {pos['side'].upper()} sold at {tbid}c | "
                          f"P&L ${t['pnl']:+.2f} | balance ${self.acct.balance:.2f}")

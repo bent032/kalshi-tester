@@ -197,7 +197,9 @@ class StrategyTests(unittest.TestCase):
 
     def test_four_strategies_with_own_folders(self):
         self.assertTrue({"baseline", "no_stop", "max_90", "last_90s", "last_90s_nostop", "btc_confirm",
-                         "btc_predict", "smart_size", "underdog", "underdog_tp", "underdog_small"} <= set(self.cfgs))
+                         "btc_predict", "smart_size", "underdog", "underdog_tp2x", "underdog_tp3x", "underdog_tp4x",
+                         "underdog_tp5x", "underdog_tp6x", "underdog_tp8x", "underdog_tp50c", "underdog_tp80c",
+                         "underdog_small"} <= set(self.cfgs))
         self.assertEqual(len({c["data_dir"] for c in self.cfgs.values()}), len(self.cfgs))
         self.assertEqual(self.cfgs["baseline"]["max_entry_price_cents"], 95)
         self.assertEqual(self.cfgs["max_90"]["max_entry_price_cents"], 90)
@@ -367,6 +369,17 @@ class SignalTests(unittest.TestCase):
 
 
 class TakeProfitTests(unittest.TestCase):
+    def test_backtest_fixed_price_tp(self):
+        import backtest
+        rows = [(s, {"yes_ask": 95, "yes_bid": 94, "no_ask": 6, "no_bid": 5}) for s in range(180, 120, -1)]
+        rows[0] = (181, {"yes_ask": 50, "yes_bid": 49, "no_ask": 51, "no_bid": 50})   # swing in history
+        rows += [(s, {"yes_ask": 45, "yes_bid": 44, "no_ask": 56, "no_bid": 55}) for s in range(120, 60, -1)]
+        r = {"max": 15, "swing": 20, "window": 180, "stop": None}
+        t50 = backtest.simulate(rows, "yes", dict(r, tp="50c"), backtest.underdog_picker(r))
+        self.assertEqual((t50["side"], t50["how"], t50["exit"]), ("no", "take_profit", 55))
+        t10x = backtest.simulate(rows, "yes", dict(r, tp=10), backtest.underdog_picker(r))   # 6c x10 = 60c, never reached
+        self.assertEqual(t10x["how"], "settled_loss")
+
     def test_underdog_take_profit(self):
         tmp = tempfile.mkdtemp()
         cfg = make_cfg(tmp)

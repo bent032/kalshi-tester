@@ -102,12 +102,75 @@
       }
     },
     {
-      "name": "underdog_tp",
-      "description": "underdog, but sells when the price triples (take profit)",
+      "name": "underdog_tp2x",
+      "description": "underdog, sells when the price hits 2x what it paid",
+      "overrides": {
+        "mode": "underdog",
+        "stop_loss_cents": 0,
+        "take_profit_multiple": 2
+      }
+    },
+    {
+      "name": "underdog_tp3x",
+      "description": "underdog, sells when the price hits 3x what it paid",
       "overrides": {
         "mode": "underdog",
         "stop_loss_cents": 0,
         "take_profit_multiple": 3
+      }
+    },
+    {
+      "name": "underdog_tp4x",
+      "description": "underdog, sells when the price hits 4x what it paid",
+      "overrides": {
+        "mode": "underdog",
+        "stop_loss_cents": 0,
+        "take_profit_multiple": 4
+      }
+    },
+    {
+      "name": "underdog_tp5x",
+      "description": "underdog, sells when the price hits 5x what it paid",
+      "overrides": {
+        "mode": "underdog",
+        "stop_loss_cents": 0,
+        "take_profit_multiple": 5
+      }
+    },
+    {
+      "name": "underdog_tp6x",
+      "description": "underdog, sells when the price hits 6x what it paid",
+      "overrides": {
+        "mode": "underdog",
+        "stop_loss_cents": 0,
+        "take_profit_multiple": 6
+      }
+    },
+    {
+      "name": "underdog_tp8x",
+      "description": "underdog, sells when the price hits 8x what it paid",
+      "overrides": {
+        "mode": "underdog",
+        "stop_loss_cents": 0,
+        "take_profit_multiple": 8
+      }
+    },
+    {
+      "name": "underdog_tp50c",
+      "description": "underdog, sells when the price reaches 50c",
+      "overrides": {
+        "mode": "underdog",
+        "stop_loss_cents": 0,
+        "take_profit_cents": 50
+      }
+    },
+    {
+      "name": "underdog_tp80c",
+      "description": "underdog, sells when the price reaches 80c",
+      "overrides": {
+        "mode": "underdog",
+        "stop_loss_cents": 0,
+        "take_profit_cents": 80
       }
     },
     {
@@ -119,5 +182,6 @@
         "stake_fraction": 0.03
       }
     }
-  ]
+  ],
+  "take_profit_cents": null
 }

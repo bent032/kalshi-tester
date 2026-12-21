@@ -2,7 +2,7 @@
 
 Paper money only. The bot reads Kalshi's public market data (no API key, no account needed) and keeps a pretend balance. No real orders are ever sent.
 
-## 11 versions tested side by side
+## 18 versions tested side by side
 
 Each version has its own $1,000 paper balance and its own folder in `data/`. They all trade Bitcoin, Ethereum and Solana 15-min markets at the same time.
 
@@ -17,7 +17,8 @@ Each version has its own $1,000 paper balance and its own folder in `data/`. The
 | `btc_predict` | the model picks the side: buys whenever the model's odds beat Kalshi's price by 5c or more (prices 50-95c, model 75%+, no stop) |
 | `smart_size` | baseline, but bets 7.5-8% on risky trades and 10-12% on safe ones |
 | `underdog` | in swingy markets (moved 25c+ in the last minute), buys the cheap side at 3-15c and holds |
-| `underdog_tp` | underdog, but sells as soon as the price triples (take profit) |
+| `underdog_tp2x` ... `underdog_tp8x` | underdog, but sells when the price hits 2x, 3x, 4x, 5x, 6x or 8x what it paid |
+| `underdog_tp50c`, `underdog_tp80c` | underdog, but sells when the price reaches 50c or 80c |
 | `underdog_small` | underdog with only 3% per trade |
 
 ### The coin-price model
@@ -45,7 +46,7 @@ While it runs, the bot also saves every 15-min market's prices (all 3 coins) onc
 - **calm**: skip the market if the price swung more than this many cents in the last 60 seconds.
 - **model**: only buy if the coin-price model agrees.
 
-It also tests 12 underdog setups (max price, how swingy, take profit) and 4 predict setups (model odds and edge). It then shows how many markets per hour gave a trade chance, plus the best rule's results by time of day (New York time) and by coin. Each combination puts $100 per trade, with fees included, and the results are ranked by P&L. Every GitHub run prints this table at the end. Options:
+It also tests 36 underdog setups: max price, how swingy, and take profit (none, 2x-8x, 50c, 80c) and 4 predict setups (model odds and edge). It then shows how many markets per hour gave a trade chance, plus the best rule's results by time of day (New York time) and by coin. Each combination puts $100 per trade, with fees included, and the results are ranked by P&L. Every GitHub run prints this table at the end. Options:
 
 ```
 python backtest.py --stops 65,70,75,none --windows 180,90 --caps 95 --entries 81,85
