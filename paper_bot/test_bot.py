@@ -196,8 +196,9 @@ class StrategyTests(unittest.TestCase):
             b.step()
 
     def test_four_strategies_with_own_folders(self):
-        self.assertEqual(set(self.cfgs), {"baseline", "no_stop", "max_90", "last_90s", "last_90s_nostop"})
-        self.assertEqual(len({c["data_dir"] for c in self.cfgs.values()}), 5)
+        self.assertTrue({"baseline", "no_stop", "max_90", "last_90s", "last_90s_nostop", "btc_confirm",
+                         "btc_predict", "smart_size", "underdog", "underdog_tp", "underdog_small"} <= set(self.cfgs))
+        self.assertEqual(len({c["data_dir"] for c in self.cfgs.values()}), len(self.cfgs))
         self.assertEqual(self.cfgs["baseline"]["max_entry_price_cents"], 95)
         self.assertEqual(self.cfgs["max_90"]["max_entry_price_cents"], 90)
 
@@ -207,8 +208,9 @@ class StrategyTests(unittest.TestCase):
         self.data.set(93, 92)
         self.step_all()
         held = {n for n, b in self.bots.items() if b.acct.s["positions"]}
-        self.assertEqual(held, {"baseline", "no_stop"})
-        self.bots.pop("last_90s_nostop")
+        # no coin-price data in this test, so model/underdog versions don't buy
+        self.assertEqual(held, {"baseline", "no_stop", "smart_size"})
+        self.bots = {n: self.bots[n] for n in ("baseline", "no_stop", "max_90", "last_90s")}
         # price crashes to 50: baseline stops out, no_stop keeps holding
         self.at(120)
         self.data.set(51, 50)
@@ -253,7 +255,7 @@ class RecorderAndBacktestTests(unittest.TestCase):
         rec.flush()
         markets = backtest.load(rec.dir)
         self.assertEqual(len(markets), 1)
-        rows, result = markets["KXBTC15M-TEST"]
+        rows, result, info = markets["KXBTC15M-TEST"]
         self.assertEqual((len(rows), result), (6, "yes"))
         stop70 = backtest.simulate(rows, result, {"stop": 70, "window": 180, "cap": 95, "entry": 81})
         self.assertEqual((stop70["entry"], stop70["how"], stop70["exit"]), (90, "stop_loss", 60))
@@ -293,6 +295,106 @@ class FilterTests(unittest.TestCase):
         b.acct.s["consecutive_losses"] = 10
         self.assertFalse(b.check_halts())
         shutil.rmtree(tmp)
+
+
+class SignalTests(unittest.TestCase):
+    def hist(self, start_price, step, n=120, t0=1000.0):
+        return [(t0 + i, start_price + step * i + (5 if i % 2 else -5)) for i in range(n)]
+
+    def test_model_far_above_target(self):
+        import signals as sig
+        h = self.hist(100000, 0)           # BTC ~100k, jiggling +-$5
+        now = h[-1][0]
+        self.assertGreater(sig.model_prob_yes(h, 99000, now + 120, now), 0.99)
+        self.assertLess(sig.model_prob_yes(h, 101000, now + 120, now), 0.01)
+        mid = sig.model_prob_yes(h, 100000, now + 120, now)
+        self.assertTrue(0.3 < mid < 0.7)
+
+    def test_model_momentum(self):
+        import signals as sig
+        up = self.hist(100000, 2)          # rising $2/s
+        down = self.hist(100240, -2)       # falling $2/s, same last price
+        now = up[-1][0]
+        target = up[-1][1]
+        self.assertGreater(sig.model_prob_yes(up, target, now + 150, now),
+                           sig.model_prob_yes(down, target, now + 150, now))
+
+    def test_model_needs_data(self):
+        import signals as sig
+        self.assertIsNone(sig.model_prob_yes([(1, 100)] * 5, 100, 200, 100))
+
+    def test_target_price(self):
+        import signals as sig
+        self.assertEqual(sig.target_price({"floor_strike": 80811.49}), 80811.49)
+        self.assertEqual(sig.target_price({"yes_sub_title": "Target Price: $80,811.49"}), 80811.49)
+
+    def cfg(self, **kw):
+        c = make_cfg(tempfile.mkdtemp())
+        c.update(kw)
+        return c
+
+    def test_decide_model_filter(self):
+        import signals as sig
+        q = {"yes_ask": 88, "no_ask": 13, "yes_bid": 87, "no_bid": 12}
+        c = self.cfg(model_min_prob=0.9)
+        self.assertEqual(sig.decide(c, q, {"model_p": 0.95}, bot.pick_entry)[0], "yes")
+        self.assertIsNone(sig.decide(c, q, {"model_p": 0.80}, bot.pick_entry)[0])
+        self.assertIsNone(sig.decide(c, q, {}, bot.pick_entry)[0])
+
+    def test_decide_predict(self):
+        import signals as sig
+        q = {"yes_ask": 70, "no_ask": 31, "yes_bid": 69, "no_bid": 30}
+        c = self.cfg(mode="predict")
+        self.assertEqual(sig.decide(c, q, {"model_p": 0.85}, bot.pick_entry)[0], "yes")   # 85 vs 70
+        self.assertIsNone(sig.decide(c, q, {"model_p": 0.72}, bot.pick_entry)[0])         # edge 2c
+        self.assertIsNone(sig.decide(c, q, {"model_p": 0.40}, bot.pick_entry)[0])         # no 60% < 75%
+
+    def test_decide_underdog(self):
+        import signals as sig
+        q = {"yes_ask": 88, "no_ask": 12, "yes_bid": 87, "no_bid": 11}
+        c = self.cfg(mode="underdog")
+        self.assertEqual(sig.decide(c, q, {"swing": 40}, bot.pick_entry)[0], "no")
+        self.assertIsNone(sig.decide(c, q, {"swing": 10}, bot.pick_entry)[0])
+
+    def test_smart_sizing(self):
+        import signals as sig
+        q = {"yes_ask": 90, "no_ask": 11, "yes_bid": 89, "no_bid": 10}
+        c = self.cfg(sizing="smart")
+        self.assertEqual(sig.decide(c, q, {"model_p": 0.98, "swing": 5}, bot.pick_entry)[2], 0.12)
+        self.assertEqual(sig.decide(c, q, {"model_p": 0.93, "swing": 5}, bot.pick_entry)[2], 0.10)
+        self.assertEqual(sig.decide(c, q, {"model_p": 0.98, "swing": 30}, bot.pick_entry)[2], 0.08)
+        self.assertEqual(sig.decide(c, q, {"model_p": 0.85, "swing": 5}, bot.pick_entry)[2], 0.075)
+
+
+class TakeProfitTests(unittest.TestCase):
+    def test_underdog_take_profit(self):
+        tmp = tempfile.mkdtemp()
+        cfg = make_cfg(tmp)
+        cfg.update(mode="underdog", stop_loss_cents=0, take_profit_multiple=3)
+        start = datetime(2026, 12, 21, 15, 0, tzinfo=timezone.utc)
+        close = start + timedelta(minutes=15)
+        clock = Clock(close - timedelta(seconds=120))
+        orig, bot.now_utc = bot.now_utc, clock
+        try:
+            data = FakeData(close)
+
+            class State:
+                def info(self, t):
+                    return {"swing": 40}
+            b = bot.Bot(cfg, data=data, state=State())
+            data.set(90, 89)                  # no ask 11 -> underdog buys NO at 11
+            b.step()
+            pos = b.acct.s["positions"][0]
+            self.assertEqual((pos["side"], pos["entry_cents"]), ("no", 11))
+            clock.t = close - timedelta(seconds=60)
+            data.set(66, 65)                  # no bid 34 >= 33 -> take profit
+            b.step()
+            t = b.acct.s["trades"][0]
+            self.assertEqual((t["exit_how"], t["exit_cents"]), ("take_profit", 34))
+            self.assertGreater(t["pnl"], 0)
+        finally:
+            bot.now_utc = orig
+            shutil.rmtree(tmp)
 
 
 if __name__ == "__main__":

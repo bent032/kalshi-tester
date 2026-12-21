@@ -2,28 +2,50 @@
 
 Paper money only. The bot reads Kalshi's public market data (no API key, no account needed) and keeps a pretend balance. No real orders are ever sent.
 
-## 5 versions tested side by side
+## 11 versions tested side by side
 
-Each version has its own $1,000 paper balance and its own folder in `data/`. They all trade Bitcoin, Ethereum and Solana 15-min markets at the same time. Each one changes just one rule from the baseline:
+Each version has its own $1,000 paper balance and its own folder in `data/`. They all trade Bitcoin, Ethereum and Solana 15-min markets at the same time.
 
-| Version | What's different |
+| Version | What it does |
 |---|---|
-| `baseline` | 81c entry, 95c max, 70c stop loss, enters in the last 3 min |
-| `no_stop` | no stop loss: holds every trade until the market ends |
-| `max_90` | 90c max entry instead of 95c |
-| `last_90s` | only enters in the last 90 seconds |
+| `baseline` | buys a side at 81-95c in the last 3 min, 70c stop loss, 10% per trade |
+| `no_stop` | baseline with no stop loss: holds every trade until the market ends |
+| `max_90` | baseline with a 90c max entry |
+| `last_90s` | baseline, but only buys in the last 90 seconds |
 | `last_90s_nostop` | last 90 seconds and no stop loss |
+| `btc_confirm` | baseline, but only buys if the coin-price model gives that side 90%+ |
+| `btc_predict` | the model picks the side: buys whenever the model's odds beat Kalshi's price by 5c or more (prices 50-95c, model 75%+, no stop) |
+| `smart_size` | baseline, but bets 7.5-8% on risky trades and 10-12% on safe ones |
+| `underdog` | in swingy markets (moved 25c+ in the last minute), buys the cheap side at 3-15c and holds |
+| `underdog_tp` | underdog, but sells as soon as the price triples (take profit) |
+| `underdog_small` | underdog with only 3% per trade |
+
+### The coin-price model
+
+Kalshi decides each market by the coin's average price over the final minute compared with the target price. The bot reads the live price from Coinbase every second (Kraken as backup). From where the price is now, how much it has been jumping around, and which way it moved over the last minute, the model works out the odds that the final-minute average ends above the target. `momentum_weight` in `config.json` (0 = ignore direction, 1 = trust it fully) sets how much the last minute's direction counts.
+
+How `smart_size` decides how much to bet. Confidence is the model's odds, or the price if the model has no data:
+
+| Confidence | Calm market | Swingy market (moved 15c+ in the last minute) |
+|---|---|---|
+| 96%+ | 12% | 8% |
+| 92-96% | 10% | 8% |
+| 88-92% | 8% | 8% |
+| under 88% | 7.5% | 7.5% |
 
 To add or change a version, edit the `strategies` list at the bottom of `config.json`. `python bot.py --report` prints a comparison table. Earlier results (old rules) are in `data/run1_archive/` and `data/run2_archive/`.
 
 ## Price recording and backtesting
 
-While it runs, the bot also saves every 15-min market's prices (all 3 coins) once a second (`data/prices/prices_*.csv.gz`), plus how each market ended (`data/prices/results.csv`). It keeps recording even when every version is paused.
+While it runs, the bot also saves every 15-min market's prices (all 3 coins) once a second (`data/prices/prices_*.csv.gz`), plus the live coin price, the target price, the model's odds, and how each market ended (`data/prices/results.csv`). It keeps recording even when every version is paused.
 
-`python backtest.py` replays all of that through 192 rule combinations: stop loss (none/65/70/75), entry window (180/90/60 seconds), max entry (90/95), entry price (81/85), hold (0 or 10 seconds) and calm (off or 15c).
+`python backtest.py` replays all of that through 384 favorite rule combinations: stop loss (none/65/70/75), entry window (180/90/60 seconds), max entry (90/95), entry price (81/85), hold (0 or 10 seconds) and calm (off or 15c) and model (off or 90%).
 
 - **hold**: the price has to stay qualified this many seconds before buying, so the bot doesn't buy a quick spike.
-- **calm**: skip the market if the price swung more than this many cents in the last 60 seconds. Each combination puts $100 per trade, with fees included, and the results are ranked by P&L. Every GitHub run prints this table at the end. Options:
+- **calm**: skip the market if the price swung more than this many cents in the last 60 seconds.
+- **model**: only buy if the coin-price model agrees.
+
+It also tests 12 underdog setups (max price, how swingy, take profit) and 4 predict setups (model odds and edge). It then shows how many markets per hour gave a trade chance, plus the best rule's results by time of day (New York time) and by coin. Each combination puts $100 per trade, with fees included, and the results are ranked by P&L. Every GitHub run prints this table at the end. Options:
 
 ```
 python backtest.py --stops 65,70,75,none --windows 180,90 --caps 95 --entries 81,85

@@ -33,7 +33,10 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
+from collections import deque
 from datetime import datetime, timezone
+
+import signals as sig
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 
@@ -250,8 +253,8 @@ class PaperAccount:
         return ticker in self.s["traded_markets"]
 
     # -- actions --
-    def buy(self, series, ticker, side, ask, close_time):
-        n = contracts_for(self.balance, self.cfg["stake_fraction"], ask)
+    def buy(self, series, ticker, side, ask, close_time, stake_fraction=None):
+        n = contracts_for(self.balance, stake_fraction or self.cfg["stake_fraction"], ask)
         if n < 1:
             return None
         cost = round(n * ask / 100.0, 2)
@@ -270,7 +273,7 @@ class PaperAccount:
         n = pos["contracts"]
         proceeds = round(n * exit_cents / 100.0, 2)
         fee = 0.0
-        if how == "stop_loss" and self.cfg["include_fees"]:
+        if how in ("stop_loss", "take_profit") and self.cfg["include_fees"]:
             fee = taker_fee(n, exit_cents, self.cfg["taker_fee_rate"])
         # Settlement has no fee on Kalshi
         self.s["balance"] = round(self.s["balance"] + proceeds - fee, 2)
@@ -324,8 +327,9 @@ def say(msg):
 # ----------------------------------------------------------------------------
 
 class Bot:
-    def __init__(self, cfg, data=None):
+    def __init__(self, cfg, data=None, state=None):
         self.cfg = cfg
+        self.state = state
         self.data = data or KalshiData(cfg["api_base_urls"])
         self.acct = PaperAccount(cfg)
         self.log = Log(cfg)
@@ -374,6 +378,18 @@ class Bot:
 
         if secs_left > 0 and m.get("status", "open") in ("open", "active"):
             q = quote(m)
+            tp = cfg.get("take_profit_multiple")
+            tbid = q.get(f"{pos['side']}_bid")
+            if tp and tbid is not None and tbid >= min(99, pos["entry_cents"] * tp):
+                t = self.acct.close(pos, tbid, "take_profit")
+                self.log.trade(t)
+                self.log.decision(series=pos["series"], ticker=pos["ticker"],
+                                  seconds_left=int(secs_left), action="TAKE_PROFIT",
+                                  reason=f"{pos['side']} bid {tbid}c >= {tp}x entry {pos['entry_cents']}c",
+                                  balance=self.acct.balance, **q)
+                self.say(f"TAKE PROFIT {pos['ticker']} {pos['side'].upper()} sold at {tbid}c | "
+                         f"P&L ${t['pnl']:+.2f} | balance ${self.acct.balance:.2f}")
+                return cfg["position_check_interval_seconds"]
             hit, bid = stop_loss_hit(pos["side"], q, cfg["stop_loss_cents"])
             if hit:
                 t = self.acct.close(pos, bid, "stop_loss")
@@ -432,17 +448,18 @@ class Bot:
                 self.log.decision(series=series, ticker=ticker, seconds_left=int(secs_left),
                                   action="SKIP_MARKET", reason="never qualified before cutoff",
                                   balance=self.acct.balance)
-                self.say(f"SKIP {ticker}: never hit {cfg['entry_threshold_cents']}c before cutoff")
+                self.say(f"SKIP {ticker}: never qualified before cutoff")
             return cfg["idle_interval_seconds"]
 
         # Inside the entry window: check freshness and prices
         q = quote(m)
-        side, reason = pick_entry(q, cfg)
+        info = self.state.info(ticker) if self.state else {}
+        side, reason, stake = sig.decide(cfg, q, info, pick_entry)
         if side:
             # re-fetch this market right before buying so the price is fresh
             fresh = self.data.market(ticker)
             q = quote(fresh)
-            side2, reason = pick_entry(q, cfg)
+            side2, reason, stake = sig.decide(cfg, q, info, pick_entry)
             if side2 != side:
                 side = None
                 reason = "price moved on re-check: " + reason
@@ -456,7 +473,7 @@ class Bot:
             return cfg["check_interval_seconds"]
 
         ask = q[f"{side}_ask"]
-        pos = self.acct.buy(series, ticker, side, ask, m.get("close_time"))
+        pos = self.acct.buy(series, ticker, side, ask, m.get("close_time"), stake)
         if not pos:
             self.log.decision(series=series, ticker=ticker, seconds_left=int(secs_left),
                               action="WAIT", reason="balance too small for 1 contract",
@@ -482,10 +499,13 @@ class PriceRecorder:
       data/prices/prices_<run start>.csv.gz   one row per market per second
       data/prices/results.csv                 ticker, close time, YES/NO result"""
     COLS = ["time", "series", "ticker", "close_time", "seconds_left",
-            "yes_bid", "yes_ask", "no_bid", "no_ask"]
+            "yes_bid", "yes_ask", "no_bid", "no_ask", "spot", "target", "model_p"]
 
-    def __init__(self, base, data):
+    def __init__(self, base, data, feed=None):
         self.series, self.data = base["series"], data
+        self.feed = feed
+        self.momentum_weight = base.get("momentum_weight", 0.5)
+        self.live = {}   # ticker -> {"model_p", "mids": deque[(epoch, yes mid)]}
         self.dir = os.path.join(base["data_dir"], "prices")
         os.makedirs(self.dir, exist_ok=True)
         self.path = os.path.join(self.dir, f"prices_{now_utc():%Y%m%dT%H%M%SZ}.csv.gz")
@@ -510,9 +530,25 @@ class PriceRecorder:
                 secs = (close - now).total_seconds()
                 if 0 < secs <= 960:   # the current 15-min market
                     q = quote(m)
+                    ep = now.timestamp()
+                    spot = target = p = None
+                    if self.feed:
+                        coin = sig.coin_for(series)
+                        spot = self.feed.get(coin, ep)
+                        target = sig.target_price(m)
+                        if spot is not None:
+                            p = sig.model_prob_yes(self.feed.history(coin), target,
+                                                   close.timestamp(), ep, self.momentum_weight)
+                    st = self.live.setdefault(m["ticker"], {"mids": deque(maxlen=300)})
+                    yb, ya = q.get("yes_bid"), q.get("yes_ask")
+                    mid = (yb + ya) / 2 if yb is not None and ya is not None else (ya or yb)
+                    st["mids"].append((ep, mid))
+                    st["model_p"] = p
                     self.buf.append([now.isoformat(timespec="seconds"), series, m["ticker"],
                                      m["close_time"], round(secs, 1), q["yes_bid"],
-                                     q["yes_ask"], q["no_bid"], q["no_ask"]])
+                                     q["yes_ask"], q["no_bid"], q["no_ask"],
+                                     None if spot is None else round(spot, 2), target,
+                                     None if p is None else round(p, 4)])
                     if m["ticker"] not in self.done:
                         self.pending[m["ticker"]] = (series, m["close_time"], close)
         # look up results of markets that have closed
@@ -531,8 +567,18 @@ class PriceRecorder:
         if time.time() - self.last_flush >= 60:
             self.flush()
 
+    def info(self, ticker):
+        st = self.live.get(ticker)
+        if not st:
+            return {}
+        return {"model_p": st.get("model_p"),
+                "swing": sig.swing(st["mids"], now_utc().timestamp())}
+
     def flush(self):
         self.last_flush = time.time()
+        if len(self.live) > 50:   # forget old markets
+            for t in list(self.live)[:-20]:
+                del self.live[t]
         if not self.buf:
             return
         with gzip.open(self.path, "at", newline="") as f:
@@ -646,7 +692,8 @@ def main():
         print("All paper accounts reset.")
         return
     data = CachedData(KalshiData(base["api_base_urls"]))
-    bots = [Bot(c, data=data) for c in cfgs]
+    recorder = PriceRecorder(base, data, sig.SpotFeed())
+    bots = [Bot(c, data=data, state=recorder) for c in cfgs]
     if a.report:
         compare(bots)
         return
@@ -656,7 +703,7 @@ def main():
             b.acct.s["consecutive_losses"] = 0
             b.acct.save()
         print("Halts cleared.")
-    run_all(bots, minutes=a.minutes, recorder=PriceRecorder(base, data))
+    run_all(bots, minutes=a.minutes, recorder=recorder)
 
 
 if __name__ == "__main__":

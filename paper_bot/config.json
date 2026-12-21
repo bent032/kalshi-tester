@@ -25,6 +25,17 @@
     "https://external-api.kalshi.com/trade-api/v2"
   ],
   "data_dir": "data",
+  "momentum_weight": 0.5,
+  "mode": "favorite",
+  "model_min_prob": null,
+  "sizing": "flat",
+  "take_profit_multiple": null,
+  "predict_min_prob": 0.75,
+  "predict_min_edge_cents": 5,
+  "predict_min_price_cents": 50,
+  "underdog_min_cents": 3,
+  "underdog_max_cents": 15,
+  "underdog_min_swing_cents": 25,
   "strategies": [
     {
       "name": "baseline",
@@ -58,6 +69,54 @@
       "overrides": {
         "entry_window_seconds": 90,
         "stop_loss_cents": 0
+      }
+    },
+    {
+      "name": "btc_confirm",
+      "description": "baseline, but only buys if the coin-price model agrees >= 90%",
+      "overrides": {
+        "model_min_prob": 0.9
+      }
+    },
+    {
+      "name": "btc_predict",
+      "description": "model picks the side: buys when model odds beat the price by 5c+ (50-95c, no stop)",
+      "overrides": {
+        "mode": "predict",
+        "stop_loss_cents": 0
+      }
+    },
+    {
+      "name": "smart_size",
+      "description": "baseline, but bets 7.5-8% on risky trades and 10-12% on safe ones",
+      "overrides": {
+        "sizing": "smart"
+      }
+    },
+    {
+      "name": "underdog",
+      "description": "swingy markets: buys the cheap side at 3-15c, holds to the end (10%)",
+      "overrides": {
+        "mode": "underdog",
+        "stop_loss_cents": 0
+      }
+    },
+    {
+      "name": "underdog_tp",
+      "description": "underdog, but sells when the price triples (take profit)",
+      "overrides": {
+        "mode": "underdog",
+        "stop_loss_cents": 0,
+        "take_profit_multiple": 3
+      }
+    },
+    {
+      "name": "underdog_small",
+      "description": "underdog with only 3% per trade",
+      "overrides": {
+        "mode": "underdog",
+        "stop_loss_cents": 0,
+        "stake_fraction": 0.03
       }
     }
   ]
