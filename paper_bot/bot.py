@@ -51,6 +51,42 @@ def load_config(path=None):
     return cfg
 
 
+def build_strategies(base):
+    """One config per strategy: base settings + that strategy's overrides,
+    each with its own data folder (data/<name>/)."""
+    out = []
+    for s in base.get("strategies") or [{"name": "main", "overrides": {}}]:
+        c = {k: v for k, v in base.items() if k != "strategies"}
+        c.update(s.get("overrides", {}))
+        c["name"] = s["name"]
+        c["description"] = s.get("description", "")
+        c["data_dir"] = os.path.join(base["data_dir"], s["name"])
+        os.makedirs(c["data_dir"], exist_ok=True)
+        out.append(c)
+    return out
+
+
+class CachedData:
+    """Shares Kalshi data between strategies: each market is fetched at most
+    once per second, so 4 strategies don't mean 4x the API calls."""
+    def __init__(self, inner, ttl=0.9):
+        self.inner, self.ttl, self.cache = inner, ttl, {}
+
+    def _cached(self, key, fn):
+        hit = self.cache.get(key)
+        if hit and time.time() - hit[0] < self.ttl:
+            return hit[1]
+        val = fn()
+        self.cache[key] = (time.time(), val)
+        return val
+
+    def open_markets(self, series):
+        return self._cached(("open", series), lambda: self.inner.open_markets(series))
+
+    def market(self, ticker):
+        return self._cached(("m", ticker), lambda: self.inner.market(ticker))
+
+
 def now_utc():
     return datetime.now(timezone.utc)
 
@@ -293,6 +329,11 @@ class Bot:
         self.acct = PaperAccount(cfg)
         self.log = Log(cfg)
         self.last_skip_logged = {}
+        self.last_wait = {}
+        self.name = cfg.get("name", "main")
+
+    def say(self, msg):
+        say(f"[{self.name}] {msg}")
 
     # one pass over everything; returns seconds to sleep before the next pass
     def step(self):
@@ -326,7 +367,7 @@ class Bot:
             self.log.decision(series=pos["series"], ticker=pos["ticker"], seconds_left=0,
                               action="SETTLE", reason=f"result={result}, pnl ${t['pnl']:+.2f}",
                               balance=self.acct.balance)
-            say(f"SETTLED {pos['ticker']} {pos['side'].upper()} -> result {result.upper()} | "
+            self.say(f"SETTLED {pos['ticker']} {pos['side'].upper()} -> result {result.upper()} | "
                 f"P&L ${t['pnl']:+.2f} | balance ${self.acct.balance:.2f}")
             return cfg["position_check_interval_seconds"]
 
@@ -340,7 +381,7 @@ class Bot:
                                   seconds_left=int(secs_left), action="STOP_LOSS",
                                   reason=f"{pos['side']} bid {bid}c < {cfg['stop_loss_cents']}c",
                                   balance=self.acct.balance, **q)
-                say(f"STOP LOSS {pos['ticker']} {pos['side'].upper()} sold at {bid}c | "
+                self.say(f"STOP LOSS {pos['ticker']} {pos['side'].upper()} sold at {bid}c | "
                     f"P&L ${t['pnl']:+.2f} | balance ${self.acct.balance:.2f}")
             return cfg["position_check_interval_seconds"]
 
@@ -361,7 +402,7 @@ class Bot:
                 s["halted"] = f"daily loss limit hit (-${loss:.2f}); resumes tomorrow UTC"
         if s["halted"]:
             self.acct.save()
-            say(f"HALTED: {s['halted']}")
+            self.say(f"HALTED: {s['halted']}")
             return True
         return False
 
@@ -390,7 +431,7 @@ class Bot:
                 self.log.decision(series=series, ticker=ticker, seconds_left=int(secs_left),
                                   action="SKIP_MARKET", reason="never qualified before cutoff",
                                   balance=self.acct.balance)
-                say(f"SKIP {ticker}: never hit {cfg['entry_threshold_cents']}c before cutoff")
+                self.say(f"SKIP {ticker}: never hit {cfg['entry_threshold_cents']}c before cutoff")
             return cfg["idle_interval_seconds"]
 
         # Inside the entry window: check freshness and prices
@@ -406,9 +447,11 @@ class Bot:
                 reason = "price moved on re-check: " + reason
 
         if not side:
-            self.log.decision(series=series, ticker=ticker, seconds_left=int(secs_left),
-                              action="WAIT", reason=reason, balance=self.acct.balance, **q)
-            say(f"WAIT {ticker} ({int(secs_left)}s left): {reason}")
+            key = (q.get("yes_ask"), q.get("no_ask"))
+            if self.last_wait.get(ticker) != key:   # only log when the price changes
+                self.last_wait[ticker] = key
+                self.log.decision(series=series, ticker=ticker, seconds_left=int(secs_left),
+                                  action="WAIT", reason=reason, balance=self.acct.balance, **q)
             return cfg["check_interval_seconds"]
 
         ask = q[f"{side}_ask"]
@@ -426,41 +469,47 @@ class Bot:
             f"(cost ${pos['cost']:.2f} + fee ${pos['entry_fee']:.2f}) | cash ${self.acct.balance:.2f}")
         return cfg["position_check_interval_seconds"]
 
-    def run(self, minutes=None):
-        deadline = time.time() + minutes * 60 if minutes else None
-        say(f"Paper bot started | series {self.cfg['series']} | balance ${self.acct.balance:.2f}")
-        errors = 0
-        while True:
-            if deadline and time.time() >= deadline:
-                say("Time limit reached, stopping (state saved).")
-                break
-            try:
-                wait = self.step()
-                errors = 0
-            except (ConnectionError, KeyError, ValueError) as e:
-                errors += 1
-                wait = min(60, 5 * errors)
-                say(f"ERROR ({errors} in a row): {e} -- no trading, retrying in {wait}s")
-                self.log.decision(action="ERROR", reason=str(e)[:200], balance=self.acct.balance)
-            if self.acct.s["halted"] and not self.acct.s["positions"]:
-                if self.acct.s["halted"].startswith("daily"):
-                    wait = 300  # wait for the new day
-                else:
-                    break
-            if deadline:
-                wait = min(wait, max(0, deadline - time.time()))
-            time.sleep(wait)
-        report(self.acct)
+    def active(self):
+        """False once this strategy is finished/paused and has nothing open."""
+        h = self.acct.s["halted"]
+        return not (h and not h.startswith("daily") and not self.acct.s["positions"])
+
+
+def run_all(bots, minutes=None):
+    deadline = time.time() + minutes * 60 if minutes else None
+    for b in bots:
+        b.say(f"started | {b.cfg['description']} | balance ${b.acct.balance:.2f}")
+    errors = 0
+    while any(b.active() for b in bots):
+        if deadline and time.time() >= deadline:
+            say("Time limit reached, stopping (state saved).")
+            break
+        wait = 30
+        try:
+            for b in bots:
+                if b.active():
+                    wait = min(wait, b.step())
+            errors = 0
+        except (ConnectionError, KeyError, ValueError) as e:
+            errors += 1
+            wait = min(60, 5 * errors)
+            say(f"ERROR ({errors} in a row): {e} -- no trading, retrying in {wait}s")
+            for b in bots:
+                b.log.decision(action="ERROR", reason=str(e)[:200], balance=b.acct.balance)
+        if deadline:
+            wait = min(wait, max(0, deadline - time.time()))
+        time.sleep(max(0.2, wait))
+    compare(bots)
 
 
 # ----------------------------------------------------------------------------
 # Report
 # ----------------------------------------------------------------------------
 
-def report(acct):
+def report(acct, title="PAPER RESULTS"):
     s = acct.s
     t = s["trades"]
-    print("\n================ PAPER RESULTS ================")
+    print(f"\n================ {title} ================")
     print(f"Starting balance : ${s['starting_balance']:.2f}")
     print(f"Current cash     : ${s['balance']:.2f}  (+ {len(s['positions'])} open position(s))")
     if not t:
@@ -483,33 +532,52 @@ def report(acct):
     print("===============================================\n")
 
 
+def compare(bots):
+    for b in bots:
+        report(b.acct, f"{b.name}: {b.cfg['description']}")
+    print("\n=================== COMPARISON ===================")
+    print(f"{'strategy':<10}{'trades':>7}{'win %':>8}{'stops':>7}{'P&L':>11}{'balance':>11}")
+    for b in bots:
+        t = b.acct.s["trades"]
+        wins = sum(1 for x in t if x["pnl"] > 0)
+        stops = sum(1 for x in t if x["exit_how"] == "stop_loss")
+        pnl = sum(x["pnl"] for x in t)
+        wr = f"{100*wins/len(t):.0f}%" if t else "-"
+        print(f"{b.name:<10}{len(t):>7}{wr:>8}{stops:>7}{pnl:>+11.2f}{b.acct.balance:>11.2f}")
+    print("==================================================\n")
+
+
 def main():
     ap = argparse.ArgumentParser(description="Kalshi 15-min paper trading bot")
     ap.add_argument("--minutes", type=float, help="stop after this many minutes")
     ap.add_argument("--report", action="store_true", help="print results and exit")
-    ap.add_argument("--reset", action="store_true", help="delete paper account + logs")
-    ap.add_argument("--resume", action="store_true", help="clear a pause/halt and continue")
+    ap.add_argument("--reset", action="store_true", help="delete all paper accounts + logs")
+    ap.add_argument("--resume", action="store_true", help="clear pauses/halts and continue")
     ap.add_argument("--config", help="path to config.json")
     a = ap.parse_args()
 
-    cfg = load_config(a.config)
+    base = load_config(a.config)
+    cfgs = build_strategies(base)
     if a.reset:
-        for name in ("paper_state.json", "decisions.csv", "trades.csv"):
-            p = os.path.join(cfg["data_dir"], name)
-            if os.path.exists(p):
-                os.remove(p)
-        print("Paper account reset.")
+        for c in cfgs:
+            for name in ("paper_state.json", "decisions.csv", "trades.csv"):
+                p = os.path.join(c["data_dir"], name)
+                if os.path.exists(p):
+                    os.remove(p)
+        print("All paper accounts reset.")
         return
-    acct = PaperAccount(cfg)
+    data = CachedData(KalshiData(base["api_base_urls"]))
+    bots = [Bot(c, data=data) for c in cfgs]
     if a.report:
-        report(acct)
+        compare(bots)
         return
     if a.resume:
-        acct.s["halted"] = None
-        acct.s["consecutive_losses"] = 0
-        acct.save()
-        print("Halt cleared.")
-    Bot(cfg).run(minutes=a.minutes)
+        for b in bots:
+            b.acct.s["halted"] = None
+            b.acct.s["consecutive_losses"] = 0
+            b.acct.save()
+        print("Halts cleared.")
+    run_all(bots, minutes=a.minutes)
 
 
 if __name__ == "__main__":

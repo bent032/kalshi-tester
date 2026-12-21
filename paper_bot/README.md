@@ -2,7 +2,20 @@
 
 Paper money only. The bot reads Kalshi's public market data (no API key, no account needed) and keeps a pretend balance. No real orders are ever sent.
 
-## The rules (all editable in `config.json`)
+## 4 versions tested side by side
+
+Each version has its own $1,000 paper balance and its own folder in `data/`. They all watch the same markets at the same time. Each one changes just one rule from the baseline:
+
+| Version | What's different |
+|---|---|
+| `baseline` | 81c entry, 95c max, 65c stop loss, enters in the last 3 min |
+| `no_stop` | no stop loss: holds every trade until the market ends |
+| `max_90` | 90c max entry instead of 95c |
+| `last_90s` | only enters in the last 90 seconds |
+
+To add or change a version, edit the `strategies` list at the bottom of `config.json`. `python bot.py --report` prints a comparison table. The first night's results (old rules) are in `data/run1_archive/`.
+
+## Base rules (all editable in `config.json`)
 
 | Setting | Default | Meaning |
 |---|---|---|
@@ -37,7 +50,9 @@ python -m unittest -v      # offline tests
 
 On GitHub: push this folder to your repo. Go to **Actions → Kalshi paper bot → Run workflow**. Each run lasts about 5h40m and saves `data/` back to the repo. The schedule then starts a new run every 6 hours, which carries on with the same balance.
 
-## Output files (`data/`)
+## Output files
+
+Each version's folder (`data/baseline/`, `data/no_stop/` and so on) holds:
 
 - `trades.csv`: every closed trade with side, entry, exit, how it exited (win, stop loss, or loss at settlement), P&L, and balance.
 - `decisions.csv`: every check the bot made and why it waited, bought, skipped, or sold.

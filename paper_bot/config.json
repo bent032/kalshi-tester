@@ -1,31 +1,54 @@
 {
-  "series": ["KXBTC15M"],
-
-  "starting_paper_balance": 1000.00,
-  "stake_fraction": 0.10,
-
+  "series": [
+    "KXBTC15M"
+  ],
+  "starting_paper_balance": 1000.0,
+  "stake_fraction": 0.1,
   "entry_window_seconds": 180,
   "entry_cutoff_seconds": 30,
   "entry_threshold_cents": 81,
   "max_entry_price_cents": 95,
-
   "stop_loss_cents": 65,
-
   "check_interval_seconds": 1,
   "position_check_interval_seconds": 1,
   "idle_interval_seconds": 30,
   "stale_data_seconds": 10,
-
   "include_fees": true,
   "taker_fee_rate": 0.07,
-
   "daily_loss_limit_fraction": 0.15,
   "max_consecutive_losses": 3,
   "stop_after_trades": 100,
-
   "api_base_urls": [
     "https://api.elections.kalshi.com/trade-api/v2",
     "https://external-api.kalshi.com/trade-api/v2"
   ],
-  "data_dir": "data"
+  "data_dir": "data",
+  "strategies": [
+    {
+      "name": "baseline",
+      "description": "81c entry, 95c max, 65c stop loss, last 3 min",
+      "overrides": {}
+    },
+    {
+      "name": "no_stop",
+      "description": "same as baseline but NO stop loss (hold to the end)",
+      "overrides": {
+        "stop_loss_cents": 0
+      }
+    },
+    {
+      "name": "max_90",
+      "description": "same as baseline but 90c max entry",
+      "overrides": {
+        "max_entry_price_cents": 90
+      }
+    },
+    {
+      "name": "last_90s",
+      "description": "same as baseline but only enters in the last 90 seconds",
+      "overrides": {
+        "entry_window_seconds": 90
+      }
+    }
+  ]
 }

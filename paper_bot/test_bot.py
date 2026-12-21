@@ -170,5 +170,55 @@ class SimulationTests(unittest.TestCase):
         self.assertEqual(len(b2.acct.s["positions"]), 1)
 
 
+class StrategyTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp()
+        base = make_cfg(self.tmp)
+        self.cfgs = {c["name"]: c for c in bot.build_strategies(base)}
+        self.start = datetime(2026, 12, 21, 15, 0, tzinfo=timezone.utc)
+        self.close = self.start + timedelta(minutes=15)
+        self.clock = Clock(self.start)
+        self._orig = bot.now_utc
+        bot.now_utc = self.clock
+        self.data = FakeData(self.close)
+        self.bots = {n: bot.Bot(c, data=self.data) for n, c in self.cfgs.items()}
+
+    def tearDown(self):
+        bot.now_utc = self._orig
+        shutil.rmtree(self.tmp)
+
+    def at(self, secs_left):
+        self.clock.t = self.close - timedelta(seconds=secs_left)
+
+    def step_all(self):
+        for b in self.bots.values():
+            b.step()
+
+    def test_four_strategies_with_own_folders(self):
+        self.assertEqual(set(self.cfgs), {"baseline", "no_stop", "max_90", "last_90s"})
+        self.assertEqual(len({c["data_dir"] for c in self.cfgs.values()}), 4)
+        self.assertEqual(self.cfgs["baseline"]["max_entry_price_cents"], 95)
+        self.assertEqual(self.cfgs["max_90"]["max_entry_price_cents"], 90)
+
+    def test_same_market_different_choices(self):
+        # 150s left, yes ask 93: baseline + no_stop buy; max_90 (cap) and last_90s (too early) don't
+        self.at(150)
+        self.data.set(93, 92)
+        self.step_all()
+        held = {n for n, b in self.bots.items() if b.acct.s["positions"]}
+        self.assertEqual(held, {"baseline", "no_stop"})
+        # price crashes to 50: baseline stops out, no_stop keeps holding
+        self.at(120)
+        self.data.set(51, 50)
+        self.step_all()
+        self.assertEqual(self.bots["baseline"].acct.s["trades"][0]["exit_how"], "stop_loss")
+        self.assertEqual(len(self.bots["no_stop"].acct.s["positions"]), 1)
+        # market recovers and settles YES: no_stop wins
+        self.at(-5)
+        self.data.m.update(status="settled", result="yes")
+        self.step_all()
+        self.assertEqual(self.bots["no_stop"].acct.s["trades"][0]["exit_how"], "settled_win")
+
+
 if __name__ == "__main__":
     unittest.main()
