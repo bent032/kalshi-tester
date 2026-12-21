@@ -1,0 +1,174 @@
+"""Offline tests: run with  python -m unittest -v"""
+import json
+import os
+import shutil
+import tempfile
+import unittest
+from datetime import datetime, timedelta, timezone
+
+import bot
+
+
+def make_cfg(tmp):
+    with open(os.path.join(bot.HERE, "config.json")) as f:
+        cfg = json.load(f)
+    cfg["data_dir"] = tmp
+    return cfg
+
+
+class FakeData:
+    """Pretend Kalshi: one market whose prices we control."""
+    def __init__(self, close_time):
+        self.m = {"ticker": "KXBTC15M-TEST", "close_time": close_time.isoformat().replace("+00:00", "Z"),
+                  "status": "open", "result": "",
+                  "yes_ask": 50, "yes_bid": 49, "no_ask": 51, "no_bid": 50}
+
+    def set(self, yes_ask, yes_bid):
+        self.m.update(yes_ask=yes_ask, yes_bid=yes_bid, no_ask=100 - yes_bid, no_bid=100 - yes_ask)
+
+    def open_markets(self, series):
+        return [dict(self.m)] if self.m["status"] == "open" else []
+
+    def market(self, ticker):
+        return dict(self.m)
+
+
+class Clock:
+    def __init__(self, t):
+        self.t = t
+
+    def __call__(self):
+        return self.t
+
+
+class RuleTests(unittest.TestCase):
+    cfg = {"entry_threshold_cents": 81, "max_entry_price_cents": 97.5}
+
+    def test_entry_yes(self):
+        self.assertEqual(bot.pick_entry({"yes_ask": 85, "no_ask": 17}, self.cfg)[0], "yes")
+
+    def test_entry_no(self):
+        self.assertEqual(bot.pick_entry({"yes_ask": 15, "no_ask": 88}, self.cfg)[0], "no")
+
+    def test_entry_below_threshold(self):
+        self.assertIsNone(bot.pick_entry({"yes_ask": 80, "no_ask": 22}, self.cfg)[0])
+
+    def test_entry_above_cap(self):
+        self.assertIsNone(bot.pick_entry({"yes_ask": 98, "no_ask": 3}, self.cfg)[0])
+
+    def test_entry_both_sides(self):
+        self.assertIsNone(bot.pick_entry({"yes_ask": 90, "no_ask": 90}, self.cfg)[0])
+
+    def test_empty_book(self):
+        self.assertIsNone(bot.pick_entry({"yes_ask": None, "no_ask": None}, self.cfg)[0])
+
+    def test_stop_loss(self):
+        self.assertTrue(bot.stop_loss_hit("yes", {"yes_bid": 64}, 65)[0])
+        self.assertFalse(bot.stop_loss_hit("yes", {"yes_bid": 65}, 65)[0])
+        self.assertTrue(bot.stop_loss_hit("no", {"no_bid": 60}, 65)[0])
+
+    def test_sizing(self):
+        # 10% of $1000 = $100 / $0.85 = 117 contracts
+        self.assertEqual(bot.contracts_for(1000, 0.10, 85), 117)
+
+    def test_fee(self):
+        # 0.07 * 100 * 0.85 * 0.15 = 0.8925 -> $0.90
+        self.assertEqual(bot.taker_fee(100, 85, 0.07), 0.90)
+
+    def test_dollar_fields(self):
+        q = bot.quote({"yes_ask_dollars": "0.8200", "yes_bid_dollars": "0.8100",
+                       "no_ask_dollars": "0.1900", "no_bid_dollars": "0.1800"})
+        self.assertEqual(q["yes_ask"], 82.0)
+        self.assertEqual(q["no_bid"], 18.0)
+
+
+class SimulationTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp()
+        self.cfg = make_cfg(self.tmp)
+        self.start = datetime(2026, 12, 21, 15, 0, tzinfo=timezone.utc)
+        self.close = self.start + timedelta(minutes=15)
+        self.clock = Clock(self.start)
+        self._orig = bot.now_utc
+        bot.now_utc = self.clock
+        self.data = FakeData(self.close)
+        self.b = bot.Bot(self.cfg, data=self.data)
+
+    def tearDown(self):
+        bot.now_utc = self._orig
+        shutil.rmtree(self.tmp)
+
+    def at(self, secs_left):
+        self.clock.t = self.close - timedelta(seconds=secs_left)
+
+    def test_no_trade_before_window(self):
+        self.data.set(90, 89)
+        self.at(200)
+        self.b.step()
+        self.assertEqual(self.b.acct.s["positions"], [])
+
+    def test_buy_then_win(self):
+        self.at(170)
+        self.data.set(70, 69)
+        self.b.step()
+        self.assertEqual(self.b.acct.s["positions"], [], "70c should not trigger")
+        self.at(150)
+        self.data.set(84, 83)
+        self.b.step()
+        pos = self.b.acct.s["positions"][0]
+        self.assertEqual((pos["side"], pos["entry_cents"], pos["contracts"]), ("yes", 84, 119))
+        # market closes and settles YES
+        self.at(-5)
+        self.data.m.update(status="settled", result="yes")
+        self.b.step()
+        t = self.b.acct.s["trades"][0]
+        self.assertEqual(t["exit_how"], "settled_win")
+        self.assertGreater(t["pnl"], 0)
+
+    def test_stop_loss_sells(self):
+        self.at(160)
+        self.data.set(85, 84)
+        self.b.step()
+        self.assertEqual(len(self.b.acct.s["positions"]), 1)
+        self.at(100)
+        self.data.set(66, 64)   # yes bid 64 < 65
+        self.b.step()
+        t = self.b.acct.s["trades"][0]
+        self.assertEqual((t["exit_how"], t["exit_cents"]), ("stop_loss", 64))
+        self.assertLess(t["pnl"], 0)
+        # one trade per market: no re-entry even if price comes back
+        self.at(90)
+        self.data.set(90, 89)
+        self.b.step()
+        self.assertEqual(self.b.acct.s["positions"], [])
+
+    def test_buys_no_side(self):
+        self.at(120)
+        self.data.set(12, 11)   # no ask = 89
+        self.b.step()
+        self.assertEqual(self.b.acct.s["positions"][0]["side"], "no")
+
+    def test_skip_after_cutoff(self):
+        self.at(25)
+        self.data.set(90, 89)
+        self.b.step()
+        self.assertEqual(self.b.acct.s["positions"], [])
+
+    def test_pause_after_three_losses(self):
+        self.b.acct.s["consecutive_losses"] = 3
+        self.at(120)
+        self.data.set(90, 89)
+        self.b.step()
+        self.assertEqual(self.b.acct.s["positions"], [])
+        self.assertIn("paused", self.b.acct.s["halted"])
+
+    def test_state_survives_restart(self):
+        self.at(120)
+        self.data.set(90, 89)
+        self.b.step()
+        b2 = bot.Bot(self.cfg, data=self.data)
+        self.assertEqual(len(b2.acct.s["positions"]), 1)
+
+
+if __name__ == "__main__":
+    unittest.main()

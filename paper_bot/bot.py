@@ -1,0 +1,516 @@
+"""
+Kalshi 15-minute market auto-trader -- PAPER TRADING ONLY.
+
+What it does, every loop:
+  1. For each series in config.json (default: KXBTC15M = Bitcoin 15-min),
+     find the market that closes next.
+  2. Only when 3:00 or less is left (and more than 0:30), look at the asks.
+     If exactly one side (Yes or No) costs >= 81c (and <= 97.5c), "buy" that
+     side with 10% of the paper balance. Otherwise re-check in 15 seconds.
+     One trade per market. If it never qualifies, the market is skipped.
+  3. While holding: if the side's bid (what you could sell for) drops below
+     65c, sell immediately at the bid = stop loss.
+  4. After the market closes, read Kalshi's official result and settle:
+     $1.00 per contract if your side won, $0 if it lost.
+
+No real money is ever used. The bot only READS public market data from
+Kalshi (no API key needed) and keeps a pretend balance in data/paper_state.json.
+
+Run:   python bot.py                 (runs until stopped / 100 trades)
+       python bot.py --minutes 330   (stop after 330 minutes, for GitHub Actions)
+       python bot.py --report        (print results so far)
+       python bot.py --reset         (wipe paper account and start over)
+"""
+
+import argparse
+import csv
+import json
+import math
+import os
+import sys
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+from datetime import datetime, timezone
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+
+
+# ----------------------------------------------------------------------------
+# Config
+# ----------------------------------------------------------------------------
+
+def load_config(path=None):
+    path = path or os.path.join(HERE, "config.json")
+    with open(path) as f:
+        cfg = json.load(f)
+    if not os.path.isabs(cfg["data_dir"]):
+        cfg["data_dir"] = os.path.join(HERE, cfg["data_dir"])
+    os.makedirs(cfg["data_dir"], exist_ok=True)
+    return cfg
+
+
+def now_utc():
+    return datetime.now(timezone.utc)
+
+
+def parse_time(s):
+    if not s:
+        return None
+    return datetime.fromisoformat(s.replace("Z", "+00:00"))
+
+
+# ----------------------------------------------------------------------------
+# Kalshi public market data (read-only, no login)
+# ----------------------------------------------------------------------------
+
+class KalshiData:
+    def __init__(self, base_urls, timeout=10):
+        self.base_urls = list(base_urls)
+        self.timeout = timeout
+
+    def _get(self, path, params=None):
+        query = ("?" + urllib.parse.urlencode(params)) if params else ""
+        last_err = None
+        for base in self.base_urls:
+            url = base + path + query
+            try:
+                req = urllib.request.Request(url, headers={"Accept": "application/json",
+                                                           "User-Agent": "paper-bot/1.0"})
+                with urllib.request.urlopen(req, timeout=self.timeout) as r:
+                    return json.loads(r.read().decode())
+            except (urllib.error.URLError, TimeoutError, json.JSONDecodeError) as e:
+                last_err = e
+                # Move good base URL to the front for next time
+                continue
+        raise ConnectionError(f"Kalshi API unreachable: {last_err}")
+
+    def open_markets(self, series_ticker):
+        data = self._get("/markets", {"series_ticker": series_ticker,
+                                      "status": "open", "limit": 100})
+        return data.get("markets", [])
+
+    def market(self, ticker):
+        return self._get(f"/markets/{urllib.parse.quote(ticker)}").get("market", {})
+
+
+def price_cents(m, key):
+    """Read a price in cents. Handles both old (cents int) and new (dollars string) fields."""
+    v = m.get(f"{key}_dollars")
+    if v not in (None, ""):
+        try:
+            return round(float(v) * 100, 2)
+        except ValueError:
+            pass
+    v = m.get(key)
+    if v in (None, ""):
+        return None
+    return float(v)
+
+
+def quote(m):
+    """Return {yes_ask, yes_bid, no_ask, no_bid} in cents (None/0 = nothing there)."""
+    q = {k: price_cents(m, k) for k in ("yes_ask", "yes_bid", "no_ask", "no_bid")}
+    # Fill missing sides from the mirror (a No bid at X == a Yes ask at 100-X)
+    if q["no_ask"] is None and q["yes_bid"]:
+        q["no_ask"] = 100 - q["yes_bid"]
+    if q["no_bid"] is None and q["yes_ask"]:
+        q["no_bid"] = 100 - q["yes_ask"]
+    return q
+
+
+# ----------------------------------------------------------------------------
+# Pure trading rules (easy to unit test)
+# ----------------------------------------------------------------------------
+
+def taker_fee(contracts, price_cents, rate):
+    """Kalshi taker fee: round_up(rate * C * P * (1-P)) to the next cent, in dollars."""
+    p = price_cents / 100.0
+    raw = rate * contracts * p * (1 - p)
+    return math.ceil(raw * 100 - 1e-9) / 100.0
+
+
+def pick_entry(q, cfg):
+    """Decide which side to buy, or why not. Returns (side or None, reason)."""
+    thr, cap = cfg["entry_threshold_cents"], cfg["max_entry_price_cents"]
+    ya, na = q.get("yes_ask"), q.get("no_ask")
+    if not ya and not na:
+        return None, "empty order book"
+    yes_ok = ya is not None and ya >= thr
+    no_ok = na is not None and na >= thr
+    if yes_ok and no_ok:
+        return None, "both sides >= threshold (bad data?)"
+    if not yes_ok and not no_ok:
+        return None, f"no side >= {thr}c (yes ask {ya}, no ask {na})"
+    side, ask = ("yes", ya) if yes_ok else ("no", na)
+    if ask > cap:
+        return None, f"{side} ask {ask}c above cap {cap}c"
+    return side, f"{side} ask {ask}c >= {thr}c"
+
+
+def contracts_for(balance, stake_fraction, ask_cents):
+    stake = balance * stake_fraction
+    return int(math.floor(stake / (ask_cents / 100.0)))
+
+
+def stop_loss_hit(side, q, stop_cents):
+    """True if the bid for our side is below the stop. Returns (hit, bid)."""
+    bid = q.get(f"{side}_bid")
+    if bid is None:
+        return False, None
+    return bid < stop_cents, bid
+
+
+# ----------------------------------------------------------------------------
+# Paper account (saved to disk so restarts / chained runs continue)
+# ----------------------------------------------------------------------------
+
+class PaperAccount:
+    def __init__(self, cfg):
+        self.cfg = cfg
+        self.path = os.path.join(cfg["data_dir"], "paper_state.json")
+        if os.path.exists(self.path):
+            with open(self.path) as f:
+                self.s = json.load(f)
+        else:
+            self.s = {"balance": cfg["starting_paper_balance"],
+                      "starting_balance": cfg["starting_paper_balance"],
+                      "positions": [],          # open positions
+                      "trades": [],             # closed trades
+                      "traded_markets": [],     # tickers already traded (one per market)
+                      "consecutive_losses": 0,
+                      "day": now_utc().date().isoformat(),
+                      "day_start_balance": cfg["starting_paper_balance"],
+                      "halted": None}
+            self.save()
+
+    def save(self):
+        tmp = self.path + ".tmp"
+        with open(tmp, "w") as f:
+            json.dump(self.s, f, indent=2)
+        os.replace(tmp, self.path)
+
+    # -- state helpers --
+    @property
+    def balance(self):
+        return self.s["balance"]
+
+    def roll_day(self):
+        today = now_utc().date().isoformat()
+        if self.s["day"] != today:
+            self.s["day"] = today
+            self.s["day_start_balance"] = self.equity_estimate()
+            if self.s["halted"] and self.s["halted"].startswith("daily"):
+                self.s["halted"] = None
+            self.save()
+
+    def equity_estimate(self):
+        # cash + cost basis of open positions (good enough for daily-limit math)
+        return self.s["balance"] + sum(p["cost"] for p in self.s["positions"])
+
+    def already_traded(self, ticker):
+        return ticker in self.s["traded_markets"]
+
+    # -- actions --
+    def buy(self, series, ticker, side, ask, close_time):
+        n = contracts_for(self.balance, self.cfg["stake_fraction"], ask)
+        if n < 1:
+            return None
+        cost = round(n * ask / 100.0, 2)
+        fee = taker_fee(n, ask, self.cfg["taker_fee_rate"]) if self.cfg["include_fees"] else 0.0
+        self.s["balance"] = round(self.s["balance"] - cost - fee, 2)
+        pos = {"series": series, "ticker": ticker, "side": side, "contracts": n,
+               "entry_cents": ask, "cost": cost, "entry_fee": fee,
+               "entered_at": now_utc().isoformat(), "close_time": close_time}
+        self.s["positions"].append(pos)
+        self.s["traded_markets"].append(ticker)
+        self.s["traded_markets"] = self.s["traded_markets"][-500:]
+        self.save()
+        return pos
+
+    def close(self, pos, exit_cents, how):
+        n = pos["contracts"]
+        proceeds = round(n * exit_cents / 100.0, 2)
+        fee = 0.0
+        if how == "stop_loss" and self.cfg["include_fees"]:
+            fee = taker_fee(n, exit_cents, self.cfg["taker_fee_rate"])
+        # Settlement has no fee on Kalshi
+        self.s["balance"] = round(self.s["balance"] + proceeds - fee, 2)
+        pnl = round(proceeds - fee - pos["cost"] - pos["entry_fee"], 2)
+        trade = dict(pos, exit_cents=exit_cents, exit_fee=fee, exit_how=how,
+                     exited_at=now_utc().isoformat(), pnl=pnl,
+                     balance_after=self.s["balance"])
+        self.s["positions"].remove(pos)
+        self.s["trades"].append(trade)
+        self.s["consecutive_losses"] = self.s["consecutive_losses"] + 1 if pnl < 0 else 0
+        self.save()
+        return trade
+
+
+# ----------------------------------------------------------------------------
+# Logging
+# ----------------------------------------------------------------------------
+
+class Log:
+    DECISION_COLS = ["time", "series", "ticker", "seconds_left", "yes_ask", "yes_bid",
+                     "no_ask", "no_bid", "action", "reason", "balance"]
+    TRADE_COLS = ["series", "ticker", "side", "contracts", "entry_cents", "cost",
+                  "entry_fee", "entered_at", "exit_how", "exit_cents", "exit_fee",
+                  "exited_at", "pnl", "balance_after"]
+
+    def __init__(self, cfg):
+        d = cfg["data_dir"]
+        self.decisions = os.path.join(d, "decisions.csv")
+        self.trades = os.path.join(d, "trades.csv")
+        for p, cols in ((self.decisions, self.DECISION_COLS), (self.trades, self.TRADE_COLS)):
+            if not os.path.exists(p):
+                with open(p, "w", newline="") as f:
+                    csv.writer(f).writerow(cols)
+
+    def decision(self, **row):
+        row.setdefault("time", now_utc().isoformat(timespec="seconds"))
+        with open(self.decisions, "a", newline="") as f:
+            csv.DictWriter(f, self.DECISION_COLS, extrasaction="ignore").writerow(row)
+
+    def trade(self, t):
+        with open(self.trades, "a", newline="") as f:
+            csv.DictWriter(f, self.TRADE_COLS, extrasaction="ignore").writerow(t)
+
+
+def say(msg):
+    print(f"[{now_utc().strftime('%Y-%m-%d %H:%M:%S')}Z] {msg}", flush=True)
+
+
+# ----------------------------------------------------------------------------
+# The bot
+# ----------------------------------------------------------------------------
+
+class Bot:
+    def __init__(self, cfg, data=None):
+        self.cfg = cfg
+        self.data = data or KalshiData(cfg["api_base_urls"])
+        self.acct = PaperAccount(cfg)
+        self.log = Log(cfg)
+        self.last_skip_logged = {}
+
+    # one pass over everything; returns seconds to sleep before the next pass
+    def step(self):
+        self.acct.roll_day()
+        sleep = self.cfg["idle_interval_seconds"]
+
+        # 1) Manage open positions: stop loss + settlement
+        for pos in list(self.acct.s["positions"]):
+            sleep = min(sleep, self.manage_position(pos))
+
+        # 2) Safety halts
+        if self.check_halts():
+            return sleep
+
+        # 3) Look for entries
+        for series in self.cfg["series"]:
+            sleep = min(sleep, self.scan_series(series))
+        return max(1, sleep)
+
+    def manage_position(self, pos):
+        cfg = self.cfg
+        m = self.data.market(pos["ticker"])
+        close = parse_time(pos["close_time"])
+        secs_left = (close - now_utc()).total_seconds() if close else 0
+
+        result = (m.get("result") or "").lower()
+        if result in ("yes", "no"):
+            won = result == pos["side"]
+            t = self.acct.close(pos, 100 if won else 0, "settled_win" if won else "settled_loss")
+            self.log.trade(t)
+            self.log.decision(series=pos["series"], ticker=pos["ticker"], seconds_left=0,
+                              action="SETTLE", reason=f"result={result}, pnl ${t['pnl']:+.2f}",
+                              balance=self.acct.balance)
+            say(f"SETTLED {pos['ticker']} {pos['side'].upper()} -> result {result.upper()} | "
+                f"P&L ${t['pnl']:+.2f} | balance ${self.acct.balance:.2f}")
+            return cfg["position_check_interval_seconds"]
+
+        if secs_left > 0 and m.get("status", "open") in ("open", "active"):
+            q = quote(m)
+            hit, bid = stop_loss_hit(pos["side"], q, cfg["stop_loss_cents"])
+            if hit:
+                t = self.acct.close(pos, bid, "stop_loss")
+                self.log.trade(t)
+                self.log.decision(series=pos["series"], ticker=pos["ticker"],
+                                  seconds_left=int(secs_left), action="STOP_LOSS",
+                                  reason=f"{pos['side']} bid {bid}c < {cfg['stop_loss_cents']}c",
+                                  balance=self.acct.balance, **q)
+                say(f"STOP LOSS {pos['ticker']} {pos['side'].upper()} sold at {bid}c | "
+                    f"P&L ${t['pnl']:+.2f} | balance ${self.acct.balance:.2f}")
+            return cfg["position_check_interval_seconds"]
+
+        # closed but not settled yet -> poll a bit slower
+        return 10
+
+    def check_halts(self):
+        s, cfg = self.acct.s, self.cfg
+        if s["halted"]:
+            return True
+        if len(s["trades"]) >= cfg["stop_after_trades"] and not s["positions"]:
+            s["halted"] = f"done: reached {cfg['stop_after_trades']} trades"
+        elif s["consecutive_losses"] >= cfg["max_consecutive_losses"]:
+            s["halted"] = f"paused: {s['consecutive_losses']} losses in a row (run with --resume)"
+        else:
+            loss = s["day_start_balance"] - self.acct.equity_estimate()
+            if loss >= s["day_start_balance"] * cfg["daily_loss_limit_fraction"]:
+                s["halted"] = f"daily loss limit hit (-${loss:.2f}); resumes tomorrow UTC"
+        if s["halted"]:
+            self.acct.save()
+            say(f"HALTED: {s['halted']}")
+            return True
+        return False
+
+    def scan_series(self, series):
+        cfg = self.cfg
+        markets = self.data.open_markets(series)
+        now = now_utc()
+        upcoming = [(parse_time(m.get("close_time")), m) for m in markets]
+        upcoming = [(c, m) for c, m in upcoming if c and c > now]
+        if not upcoming:
+            return cfg["idle_interval_seconds"]
+        close, m = min(upcoming, key=lambda x: x[0])
+        ticker = m["ticker"]
+        secs_left = (close - now).total_seconds()
+
+        if self.acct.already_traded(ticker):
+            return cfg["idle_interval_seconds"]
+
+        if secs_left > cfg["entry_window_seconds"]:
+            # sleep until the window opens (but not too long)
+            return max(1, min(cfg["idle_interval_seconds"], secs_left - cfg["entry_window_seconds"]))
+
+        if secs_left <= cfg["entry_cutoff_seconds"]:
+            if self.last_skip_logged.get(ticker) != "cutoff":
+                self.last_skip_logged[ticker] = "cutoff"
+                self.log.decision(series=series, ticker=ticker, seconds_left=int(secs_left),
+                                  action="SKIP_MARKET", reason="never qualified before cutoff",
+                                  balance=self.acct.balance)
+                say(f"SKIP {ticker}: never hit {cfg['entry_threshold_cents']}c before cutoff")
+            return cfg["idle_interval_seconds"]
+
+        # Inside the entry window: check freshness and prices
+        q = quote(m)
+        side, reason = pick_entry(q, cfg)
+        if side:
+            # re-fetch this market right before buying so the price is fresh
+            fresh = self.data.market(ticker)
+            q = quote(fresh)
+            side2, reason = pick_entry(q, cfg)
+            if side2 != side:
+                side = None
+                reason = "price moved on re-check: " + reason
+
+        if not side:
+            self.log.decision(series=series, ticker=ticker, seconds_left=int(secs_left),
+                              action="WAIT", reason=reason, balance=self.acct.balance, **q)
+            say(f"WAIT {ticker} ({int(secs_left)}s left): {reason}")
+            return cfg["check_interval_seconds"]
+
+        ask = q[f"{side}_ask"]
+        pos = self.acct.buy(series, ticker, side, ask, m.get("close_time"))
+        if not pos:
+            self.log.decision(series=series, ticker=ticker, seconds_left=int(secs_left),
+                              action="WAIT", reason="balance too small for 1 contract",
+                              balance=self.acct.balance, **q)
+            return cfg["check_interval_seconds"]
+        self.log.decision(series=series, ticker=ticker, seconds_left=int(secs_left),
+                          action=f"BUY_{side.upper()}",
+                          reason=f"{reason}; {pos['contracts']} contracts, fee ${pos['entry_fee']:.2f}",
+                          balance=self.acct.balance, **q)
+        say(f"BUY {ticker} {side.upper()} x{pos['contracts']} @ {ask}c "
+            f"(cost ${pos['cost']:.2f} + fee ${pos['entry_fee']:.2f}) | cash ${self.acct.balance:.2f}")
+        return cfg["position_check_interval_seconds"]
+
+    def run(self, minutes=None):
+        deadline = time.time() + minutes * 60 if minutes else None
+        say(f"Paper bot started | series {self.cfg['series']} | balance ${self.acct.balance:.2f}")
+        errors = 0
+        while True:
+            if deadline and time.time() >= deadline:
+                say("Time limit reached, stopping (state saved).")
+                break
+            try:
+                wait = self.step()
+                errors = 0
+            except (ConnectionError, KeyError, ValueError) as e:
+                errors += 1
+                wait = min(60, 5 * errors)
+                say(f"ERROR ({errors} in a row): {e} -- no trading, retrying in {wait}s")
+                self.log.decision(action="ERROR", reason=str(e)[:200], balance=self.acct.balance)
+            if self.acct.s["halted"] and not self.acct.s["positions"]:
+                if self.acct.s["halted"].startswith("daily"):
+                    wait = 300  # wait for the new day
+                else:
+                    break
+            if deadline:
+                wait = min(wait, max(0, deadline - time.time()))
+            time.sleep(wait)
+        report(self.acct)
+
+
+# ----------------------------------------------------------------------------
+# Report
+# ----------------------------------------------------------------------------
+
+def report(acct):
+    s = acct.s
+    t = s["trades"]
+    print("\n================ PAPER RESULTS ================")
+    print(f"Starting balance : ${s['starting_balance']:.2f}")
+    print(f"Current cash     : ${s['balance']:.2f}  (+ {len(s['positions'])} open position(s))")
+    if not t:
+        print("No closed trades yet.")
+        print("===============================================\n")
+        return
+    wins = [x for x in t if x["pnl"] > 0]
+    stops = [x for x in t if x["exit_how"] == "stop_loss"]
+    settled_losses = [x for x in t if x["exit_how"] == "settled_loss"]
+    total = sum(x["pnl"] for x in t)
+    print(f"Closed trades    : {len(t)}")
+    print(f"Wins             : {len(wins)}  ({100*len(wins)/len(t):.1f}%)")
+    print(f"Stopped out      : {len(stops)}")
+    print(f"Lost at settle   : {len(settled_losses)}  (dropped through the stop too fast)")
+    print(f"Total P&L        : ${total:+.2f}  ({100*total/s['starting_balance']:+.1f}%)")
+    print(f"Avg win / loss   : ${sum(x['pnl'] for x in wins)/max(1,len(wins)):+.2f} / "
+          f"${sum(x['pnl'] for x in t if x['pnl']<=0)/max(1,len(t)-len(wins)):+.2f}")
+    if s["halted"]:
+        print(f"Status           : {s['halted']}")
+    print("===============================================\n")
+
+
+def main():
+    ap = argparse.ArgumentParser(description="Kalshi 15-min paper trading bot")
+    ap.add_argument("--minutes", type=float, help="stop after this many minutes")
+    ap.add_argument("--report", action="store_true", help="print results and exit")
+    ap.add_argument("--reset", action="store_true", help="delete paper account + logs")
+    ap.add_argument("--resume", action="store_true", help="clear a pause/halt and continue")
+    ap.add_argument("--config", help="path to config.json")
+    a = ap.parse_args()
+
+    cfg = load_config(a.config)
+    if a.reset:
+        for name in ("paper_state.json", "decisions.csv", "trades.csv"):
+            p = os.path.join(cfg["data_dir"], name)
+            if os.path.exists(p):
+                os.remove(p)
+        print("Paper account reset.")
+        return
+    acct = PaperAccount(cfg)
+    if a.report:
+        report(acct)
+        return
+    if a.resume:
+        acct.s["halted"] = None
+        acct.s["consecutive_losses"] = 0
+        acct.save()
+        print("Halt cleared.")
+    Bot(cfg).run(minutes=a.minutes)
+
+
+if __name__ == "__main__":
+    main()

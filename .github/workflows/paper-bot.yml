@@ -1,0 +1,53 @@
+name: Kalshi paper bot
+
+on:
+  workflow_dispatch:
+    inputs:
+      minutes:
+        description: "How many minutes to run (max ~340)"
+        default: "340"
+  schedule:
+    # Starts a new ~5h40m run every 6 hours so the test keeps going on its own.
+    # Delete these two lines if you only want to start it by hand.
+    - cron: "0 */6 * * *"
+
+permissions:
+  contents: write   # lets the bot save its paper balance + logs back to the repo
+
+concurrency:
+  group: kalshi-paper-bot
+  cancel-in-progress: false
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Tests
+        working-directory: paper_bot
+        run: python -m unittest -v
+
+      - name: Run paper bot
+        working-directory: paper_bot
+        run: python bot.py --minutes "${{ github.event.inputs.minutes || '340' }}"
+
+      - name: Results
+        if: always()
+        working-directory: paper_bot
+        run: python bot.py --report
+
+      - name: Save paper account + logs to repo
+        if: always()
+        run: |
+          git config user.name "paper-bot"
+          git config user.email "paper-bot@users.noreply.github.com"
+          git add paper_bot/data/
+          git commit -m "paper bot results $(date -u +%Y-%m-%dT%H:%MZ)" || echo "nothing to save"
+          git pull --rebase
+          git push
