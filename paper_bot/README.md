@@ -10,7 +10,7 @@ Paper money only. The bot reads Kalshi's public market data (no API key, no acco
 | `entry_window_seconds` | 180 | Only trade in the last 3:00 of each 15-min market |
 | `entry_cutoff_seconds` | 30 | Don't open new trades with under 0:30 left |
 | `entry_threshold_cents` | 81 | Buy Yes or No when its price is ≥ 81¢ |
-| `max_entry_price_cents` | 97.5 | Skip if it's above this (too little upside) |
+| `max_entry_price_cents` | 95 | Skip if it's above this (too little upside) |
 | `stop_loss_cents` | 65 | Sell right away if your side's bid drops below 65¢ |
 | `stake_fraction` | 0.10 | Each trade uses 10% of the paper balance |
 | `check_interval_seconds` | 15 | How often to re-check prices while waiting to enter |

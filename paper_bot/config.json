@@ -7,7 +7,7 @@
   "entry_window_seconds": 180,
   "entry_cutoff_seconds": 30,
   "entry_threshold_cents": 81,
-  "max_entry_price_cents": 97.5,
+  "max_entry_price_cents": 95,
 
   "stop_loss_cents": 65,
 
