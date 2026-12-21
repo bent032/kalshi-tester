@@ -35,7 +35,7 @@ python backtest.py --trades "stop70 win90 cap95 entry81"    # list that combo's 
 | `entry_cutoff_seconds` | 30 | Don't open new trades with under 0:30 left |
 | `entry_threshold_cents` | 81 | Buy Yes or No when its price is ≥ 81¢ |
 | `max_entry_price_cents` | 95 | Skip if it's above this (too little upside) |
-| `stop_loss_cents` | 70 | Sell right away if your side's bid drops below 65¢ |
+| `stop_loss_cents` | 70 | Sell right away if your side's bid drops below 70¢ |
 | `stake_fraction` | 0.10 | Each trade uses 10% of the paper balance |
 | `check_interval_seconds` | 1 | How often to re-check prices while waiting to enter |
 | `position_check_interval_seconds` | 1 | How often to check the stop loss while holding |
@@ -71,4 +71,4 @@ Each version's folder (`data/baseline/`, `data/no_stop/` and so on) holds:
 
 ## Paper vs. real
 
-Paper fills are optimistic. The bot assumes it buys at the ask and sells at the bid, filling the full amount instantly. Real orders can fill partly or at a worse price, especially when the market moves fast near the close. A sudden drop can also skip right past 65¢, and the real sale would happen lower. The report counts trades that lost at settlement separately so you can see how often that happens.
+Paper fills are optimistic. The bot assumes it buys at the ask and sells at the bid, filling the full amount instantly. Real orders can fill partly or at a worse price, especially when the market moves fast near the close. A sudden drop can also skip right past the stop, and the real sale would happen lower. The report counts trades that lost at settlement separately so you can see how often that happens.
