@@ -465,7 +465,7 @@ class Bot:
                           action=f"BUY_{side.upper()}",
                           reason=f"{reason}; {pos['contracts']} contracts, fee ${pos['entry_fee']:.2f}",
                           balance=self.acct.balance, **q)
-        say(f"BUY {ticker} {side.upper()} x{pos['contracts']} @ {ask}c "
+        self.say(f"BUY {ticker} {side.upper()} x{pos['contracts']} @ {ask}c "
             f"(cost ${pos['cost']:.2f} + fee ${pos['entry_fee']:.2f}) | cash ${self.acct.balance:.2f}")
         return cfg["position_check_interval_seconds"]
 
@@ -523,7 +523,7 @@ def report(acct, title="PAPER RESULTS"):
     print(f"Closed trades    : {len(t)}")
     print(f"Wins             : {len(wins)}  ({100*len(wins)/len(t):.1f}%)")
     print(f"Stopped out      : {len(stops)}")
-    print(f"Lost at settle   : {len(settled_losses)}  (dropped through the stop too fast)")
+    print(f"Lost at settle   : {len(settled_losses)}  (held to the end and lost)")
     print(f"Total P&L        : ${total:+.2f}  ({100*total/s['starting_balance']:+.1f}%)")
     print(f"Avg win / loss   : ${sum(x['pnl'] for x in wins)/max(1,len(wins)):+.2f} / "
           f"${sum(x['pnl'] for x in t if x['pnl']<=0)/max(1,len(t)-len(wins)):+.2f}")
