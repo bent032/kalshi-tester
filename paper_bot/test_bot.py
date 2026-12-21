@@ -211,7 +211,7 @@ class StrategyTests(unittest.TestCase):
         self.step_all()
         held = {n for n, b in self.bots.items() if b.acct.s["positions"]}
         # no coin-price data in this test, so model/underdog versions don't buy
-        self.assertEqual(held, {"baseline", "no_stop", "smart_size"})
+        self.assertEqual(held, {"baseline", "no_stop", "smart_size", "model_stop", "avoid_news"})
         self.bots = {n: self.bots[n] for n in ("baseline", "no_stop", "max_90", "last_90s")}
         # price crashes to 50: baseline stops out, no_stop keeps holding
         self.at(120)
@@ -366,6 +366,153 @@ class SignalTests(unittest.TestCase):
         self.assertEqual(sig.decide(c, q, {"model_p": 0.93, "swing": 5}, bot.pick_entry)[2], 0.10)
         self.assertEqual(sig.decide(c, q, {"model_p": 0.98, "swing": 30}, bot.pick_entry)[2], 0.08)
         self.assertEqual(sig.decide(c, q, {"model_p": 0.85, "swing": 5}, bot.pick_entry)[2], 0.075)
+
+
+class FillAndExitTests(unittest.TestCase):
+    BOOK = {"orderbook": {"yes": [[60, 50], [62, 30]], "no": [[10, 40], [12, 20], [8, 500]]}}
+
+    def test_parse_and_walk_book(self):
+        book = bot.parse_book(self.BOOK)
+        self.assertEqual(book["yes"][0], (62, 30))           # best bid first
+        # YES asks = 100 - NO bids: 88c x20, 90c x40, 92c x500
+        n, avg = bot.walk_buy(book, "yes", 50.0, 91)        # $50, max 91c
+        self.assertEqual(n, 20 + 36)                          # 20 @88 = $17.60, then $32.40 buys 36 @90
+        self.assertAlmostEqual(avg, (20 * 88 + 36 * 90) / 56, places=1)
+        self.assertEqual(bot.walk_sell(book, "yes", 40), round((30 * 62 + 10 * 60) / 40, 2))
+        self.assertEqual(bot.walk_sell(book, "yes", 100), round((30 * 62 + 50 * 60 + 20 * 55) / 100, 2))
+
+    def test_fp_book(self):
+        book = bot.parse_book({"orderbook_fp": {"yes_dollars": [["0.4500", "10.00"]], "no_dollars": [["0.5000", "5.00"]]}})
+        self.assertEqual(book, {"yes": [(45.0, 10.0)], "no": [(50.0, 5.0)]})
+
+    def exit(self, **cfg_over):
+        import signals as sig
+        cfg = {"stop_loss_cents": 0}
+        cfg.update(cfg_over)
+        return lambda bid, held=0, p=None: sig.exit_signal(
+            cfg, {"side": "yes", "entry_cents": 50}, {"yes_bid": bid}, {"model_p": p}, held)
+
+    def test_scalp_exits(self):
+        ex = self.exit(scalp_target_cents=6, scalp_stop_cents=6, scalp_max_hold_seconds=30)
+        self.assertEqual(ex(56)[0], "scalp_profit")
+        self.assertEqual(ex(44)[0], "scalp_stop")
+        self.assertEqual(ex(51, held=31)[0], "scalp_timeout")
+        self.assertIsNone(ex(51, held=5))
+
+    def test_model_stop_before_price_crash(self):
+        ex = self.exit(model_stop_prob=0.6)
+        self.assertEqual(ex(80, p=0.55)[0], "model_stop")   # Kalshi still 80c, model already worried
+        self.assertIsNone(ex(80, p=0.9))
+
+    def test_jump_and_lag_entry(self):
+        import signals as sig
+        hist = [(1000.0 + i, 100000 + (3 if i % 2 else -3)) for i in range(120)]
+        hist += [(1120.0 + i, 100000 + 40 * (i + 1)) for i in range(5)]   # sharp jump up
+        z = sig.jump_z(hist, hist[-1][0])
+        self.assertGreater(z, 3)
+        cfg = make_cfg(tempfile.mkdtemp())
+        cfg.update(mode="lag")
+        q = {"yes_ask": 55, "yes_bid": 54, "no_ask": 46, "no_bid": 45}
+        self.assertEqual(sig.decide(cfg, q, {"jump_z": z, "model_p": 0.75}, bot.pick_entry)[0], "yes")
+        self.assertIsNone(sig.decide(cfg, q, {"jump_z": z, "model_p": 0.58}, bot.pick_entry)[0])  # caught up
+        self.assertIsNone(sig.decide(cfg, q, {"jump_z": 1.0, "model_p": 0.75}, bot.pick_entry)[0])
+
+    def test_follow_btc(self):
+        import signals as sig
+        cfg = make_cfg(tempfile.mkdtemp())
+        cfg.update(mode="follow_btc")
+        q = {"yes_ask": 50, "yes_bid": 49, "no_ask": 51, "no_bid": 50}
+        self.assertEqual(sig.decide(cfg, q, {"btc_jump_z": -4, "jump_z": 0.2, "mid_move5": 0}, bot.pick_entry)[0], "no")
+        self.assertIsNone(sig.decide(cfg, q, {"btc_jump_z": -4, "jump_z": -3, "mid_move5": 0}, bot.pick_entry)[0])
+        self.assertIsNone(sig.decide(cfg, q, {"btc_jump_z": -4, "is_btc": True}, bot.pick_entry)[0])
+
+    def test_news_window(self):
+        import signals as sig
+        w = [["09:20", "09:50"]]
+        self.assertTrue(sig.in_skip_window(datetime(2026, 12, 21, 14, 30, tzinfo=timezone.utc), w))   # Mon 9:30 NY
+        self.assertFalse(sig.in_skip_window(datetime(2026, 12, 21, 15, 30, tzinfo=timezone.utc), w))
+        self.assertFalse(sig.in_skip_window(datetime(2026, 12, 19, 14, 30, tzinfo=timezone.utc), w))  # Saturday
+
+
+class LiveFlowTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp()
+        self.cfg = make_cfg(self.tmp)
+        self.close = datetime(2026, 12, 21, 15, 15, tzinfo=timezone.utc)
+        self.clock = Clock(self.close - timedelta(seconds=120))
+        self._orig, bot.now_utc = bot.now_utc, self.clock
+        self.data = FakeData(self.close)
+
+    def tearDown(self):
+        bot.now_utc = self._orig
+        shutil.rmtree(self.tmp)
+
+    def test_limit_order_fills_or_cancels(self):
+        self.cfg.update(limit_improve_cents=2)
+        b = bot.Bot(self.cfg, data=self.data)
+        self.data.set(90, 89)
+        b.step()
+        self.assertEqual(b.pending["KXBTC15M-TEST"]["limit"], 88)
+        self.clock.t += timedelta(seconds=3)
+        self.data.set(88, 87)                     # a seller came down to 88
+        b.step()
+        pos = b.acct.s["positions"][0]
+        self.assertEqual(pos["entry_cents"], 88)
+        self.assertLess(pos["entry_fee"], bot.taker_fee(pos["contracts"], 88, 0.07))   # maker fee
+
+    def test_limit_cancel(self):
+        self.cfg.update(limit_improve_cents=2)
+        b = bot.Bot(self.cfg, data=self.data)
+        self.data.set(90, 89)
+        b.step()
+        self.clock.t += timedelta(seconds=20)
+        b.step()
+        self.assertEqual((b.pending, b.acct.s["positions"]), ({}, []))
+        b.step()
+        self.assertEqual(b.acct.s["positions"], [])   # one try per market
+
+    def test_realistic_fill_uses_book(self):
+        self.cfg.update(realistic_fills=True)
+
+        class BookData(FakeData):
+            def orderbook(self, t):
+                return bot.parse_book({"orderbook": {"yes": [[89, 5], [80, 1000]], "no": [[10, 30], [9, 1000]]}})
+        d = BookData(self.close)
+        d.set(90, 89)
+        b = bot.Bot(self.cfg, data=d)
+        b.step()
+        pos = b.acct.s["positions"][0]           # $100: 30 @ 90c, then 80 @ 91c
+        self.assertEqual(pos["contracts"], 30 + 80)
+        self.assertGreater(pos["entry_cents"], 90)
+        self.clock.t += timedelta(seconds=30)
+        d.set(70, 69)                             # yes bid 69 < 70 stop -> sell into the book
+        b.step()
+        t = b.acct.s["trades"][0]
+        self.assertEqual(t["exit_how"], "stop_loss")
+        self.assertAlmostEqual(t["exit_cents"], round((5 * 89 + 105 * 80) / 110, 2))
+
+    def test_scalp_reenters_same_market(self):
+        self.cfg.update(mode="lag", entry_window_seconds=840, stop_loss_cents=0, scalp_target_cents=6,
+                        scalp_stop_cents=6, scalp_max_hold_seconds=30, max_trades_per_market=5)
+
+        class State:
+            z = 4
+
+            def info(s, t):
+                return {"jump_z": s.z, "model_p": 0.8}
+        st = State()
+        b = bot.Bot(self.cfg, data=self.data, state=st)
+        self.data.set(60, 59)
+        b.step()
+        self.assertEqual(len(b.acct.s["positions"]), 1)
+        self.clock.t += timedelta(seconds=5)
+        self.data.set(67, 66)                     # Kalshi caught up: +6c -> scalp profit
+        b.step()
+        self.assertEqual(b.acct.s["trades"][0]["exit_how"], "scalp_profit")
+        self.clock.t += timedelta(seconds=11)     # after cooldown, another jump
+        self.data.set(60, 59)
+        b.step()
+        self.assertEqual(len(b.acct.s["positions"]), 1)
 
 
 class TakeProfitTests(unittest.TestCase):

@@ -101,6 +101,45 @@ def norm_cdf(x):
     return 0.5 * (1 + math.erf(x / math.sqrt(2)))
 
 
+def vol_per_sec(pts):
+    """Typical size of a 1-second move, as a fraction of the price."""
+    var_sum = dt_sum = 0.0
+    for (t1, p1), (t2, p2) in zip(pts, pts[1:]):
+        dt = t2 - t1
+        if dt > 0 and p1 > 0:
+            var_sum += math.log(p2 / p1) ** 2
+            dt_sum += dt
+    return max(math.sqrt(var_sum / dt_sum) if dt_sum else 0, 2e-5)
+
+
+def jump_z(hist, now_epoch, secs=5):
+    """How unusual the last `secs` seconds' move was, in 'typical moves'.
+    +4 = a sharp jump up, -4 = a sharp drop, around 0 = normal."""
+    pts = [(t, p) for t, p in hist if now_epoch - t <= 300]
+    if len(pts) < 30:
+        return None
+    then = [(t, p) for t, p in pts if t <= now_epoch - secs]
+    if not then:
+        return None
+    t0, p0 = then[-1]
+    t1, p1 = pts[-1]
+    dt = max(1.0, t1 - t0)
+    return math.log(p1 / p0) / (vol_per_sec(pts[:-secs] or pts) * math.sqrt(dt))
+
+
+def in_skip_window(close_dt, windows):
+    """True if this market closes inside one of the [["08:20","08:50"], ...] New York
+    time windows on a weekday (news/stock-market-open times)."""
+    if not windows or close_dt is None:
+        return False
+    from zoneinfo import ZoneInfo
+    et = close_dt.astimezone(ZoneInfo("America/New_York"))
+    if et.weekday() >= 5:
+        return False
+    hhmm = et.strftime("%H:%M")
+    return any(a <= hhmm <= b for a, b in windows)
+
+
 def model_prob_yes(hist, target, close_epoch, now_epoch, momentum_weight=0.5):
     """Probability the last-minute average finishes >= target.
 
@@ -115,13 +154,7 @@ def model_prob_yes(hist, target, close_epoch, now_epoch, momentum_weight=0.5):
     tau = max(0.0, close_epoch - now_epoch)          # seconds left
 
     # volatility: how much the price jumps per second (in dollars)
-    var_sum = dt_sum = 0.0
-    for (t1, p1), (t2, p2) in zip(pts, pts[1:]):
-        dt = t2 - t1
-        if dt > 0 and p1 > 0:
-            var_sum += math.log(p2 / p1) ** 2
-            dt_sum += dt
-    sigma = max(math.sqrt(var_sum / dt_sum) if dt_sum else 0, 2e-5) * spot
+    sigma = vol_per_sec(pts) * spot
 
     # momentum: where it's been heading over the last 60 seconds ($/second)
     old = [p for t, p in pts if now_epoch - t >= 55]
@@ -190,6 +223,39 @@ def decide(cfg, q, info, pick_entry):
         ask, side = min(cheap)
         return side, f"underdog {side} @ {ask}c, swing {sw:.0f}c", stake
 
+    if mode in ("lag", "follow_btc"):
+        # Catch Kalshi's delay: the real coin price just jumped, Kalshi hasn't caught up yet.
+        if mode == "lag":
+            z = info.get("jump_z")
+            if z is None or abs(z) < cfg["lag_min_z"]:
+                return None, f"no sharp coin move (z {z if z is None else round(z, 1)})", stake
+            side = "yes" if z > 0 else "no"
+            sp = side_prob(p_yes, side)
+            if sp is None:
+                return None, "no coin-price model yet", stake
+            ask = q.get(f"{side}_ask")
+            if ask is None or not (cfg["lag_min_price_cents"] <= ask <= cfg["lag_max_price_cents"]):
+                return None, f"{side} price {ask}c out of range", stake
+            gap = sp * 100 - ask
+            if gap < cfg["lag_min_gap_cents"]:
+                return None, f"Kalshi already caught up ({side} {ask}c vs model {sp:.0%})", stake
+            return side, f"coin jumped (z {z:+.1f}): model {side} {sp:.0%} vs Kalshi {ask}c", stake
+        # follow_btc: Bitcoin just jumped, this coin (and its Kalshi price) hasn't moved yet
+        bz, oz, mv = info.get("btc_jump_z"), info.get("jump_z"), info.get("mid_move5")
+        if info.get("is_btc"):
+            return None, "follow_btc only trades ETH/SOL", stake
+        if bz is None or abs(bz) < cfg["follow_min_btc_z"]:
+            return None, f"no sharp BTC move (z {bz if bz is None else round(bz, 1)})", stake
+        if oz is not None and abs(oz) >= cfg["follow_max_own_z"]:
+            return None, "this coin already moved", stake
+        side = "yes" if bz > 0 else "no"
+        if mv is not None and (mv if side == "yes" else -mv) >= 3:
+            return None, "Kalshi price already moved", stake
+        ask = q.get(f"{side}_ask")
+        if ask is None or not (cfg["lag_min_price_cents"] <= ask <= cfg["lag_max_price_cents"]):
+            return None, f"{side} price {ask}c out of range", stake
+        return side, f"BTC jumped (z {bz:+.1f}), this coin hasn't yet: buy {side} @ {ask}c", stake
+
     if mode == "predict":
         if p_yes is None:
             return None, "no coin-price model yet", stake
@@ -224,3 +290,33 @@ def decide(cfg, q, info, pick_entry):
         stake = smart_stake(cfg, conf, sw)
         reason += f"; confidence {conf:.0%} -> stake {stake:.1%}"
     return side, reason, stake
+
+
+# ----------------------------------------------------------------------------
+# Exits (everything except settlement)
+# ----------------------------------------------------------------------------
+
+def exit_signal(cfg, pos, q, info, held_secs):
+    """Returns (how, reason) if the position should be sold now, else None."""
+    side, entry = pos["side"], pos["entry_cents"]
+    bid = q.get(f"{side}_bid")
+    if bid is None:
+        return None
+    tp_mult, tp_cents = cfg.get("take_profit_multiple"), cfg.get("take_profit_cents")
+    targets = ([entry * tp_mult] if tp_mult else []) + ([tp_cents] if tp_cents else [])
+    if targets and bid >= min(99, min(targets)):
+        return "take_profit", f"bid {bid}c hit take-profit {min(99, min(targets)):g}c"
+    st, sl, mh = cfg.get("scalp_target_cents"), cfg.get("scalp_stop_cents"), cfg.get("scalp_max_hold_seconds")
+    if st and bid >= entry + st:
+        return "scalp_profit", f"bid {bid}c >= entry {entry:g}c + {st}c"
+    if sl and bid <= entry - sl:
+        return "scalp_stop", f"bid {bid}c <= entry {entry:g}c - {sl}c"
+    if mh and held_secs >= mh:
+        return "scalp_timeout", f"held {held_secs:.0f}s, selling at {bid}c"
+    ms = cfg.get("model_stop_prob")
+    sp = side_prob(info.get("model_p"), side)
+    if ms and sp is not None and sp < ms:
+        return "model_stop", f"model dropped to {sp:.0%} (< {ms:.0%}), bid still {bid}c"
+    if cfg.get("stop_loss_cents") and bid < cfg["stop_loss_cents"]:
+        return "stop_loss", f"bid {bid}c < {cfg['stop_loss_cents']}c"
+    return None

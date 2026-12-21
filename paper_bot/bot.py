@@ -90,6 +90,9 @@ class CachedData:
     def market(self, ticker):
         return self._cached(("m", ticker), lambda: self.inner.market(ticker))
 
+    def orderbook(self, ticker):
+        return self.inner.orderbook(ticker)   # only fetched when trading: never cached
+
 
 def now_utc():
     return datetime.now(timezone.utc)
@@ -134,6 +137,9 @@ class KalshiData:
     def market(self, ticker):
         return self._get(f"/markets/{urllib.parse.quote(ticker)}").get("market", {})
 
+    def orderbook(self, ticker):
+        return parse_book(self._get(f"/markets/{urllib.parse.quote(ticker)}/orderbook"))
+
 
 def price_cents(m, key):
     """Read a price in cents. Handles both old (cents int) and new (dollars string) fields."""
@@ -147,6 +153,58 @@ def price_cents(m, key):
     if v in (None, ""):
         return None
     return float(v)
+
+
+def parse_book(raw):
+    """Kalshi order book -> {"yes": [(price_cents, qty)], "no": [...]}: the BIDS on each side.
+    (Asks for YES are the NO bids flipped: a NO bid at 12c = a YES ask at 88c.)"""
+    book = {"yes": [], "no": []}
+    fp = raw.get("orderbook_fp") or {}
+    ob = raw.get("orderbook") or {}
+    for side in ("yes", "no"):
+        lv = fp.get(f"{side}_dollars")
+        if lv:
+            book[side] = [(round(float(p) * 100, 2), float(qty)) for p, qty in lv]
+        elif ob.get(side):
+            book[side] = [(float(p), float(qty)) for p, qty in ob[side]]
+        book[side].sort(key=lambda x: -x[0])   # best bid first
+    return book
+
+
+def walk_buy(book, side, budget, max_price):
+    """Buy as many contracts as `budget` dollars allows, cheapest asks first, never above
+    max_price. Returns (contracts, average price in cents)."""
+    other = "no" if side == "yes" else "yes"
+    asks = sorted(((100 - p, qty) for p, qty in book[other]), key=lambda x: x[0])
+    n = cost = 0.0
+    for px, qty in asks:
+        if px > max_price:
+            break
+        can = math.floor((budget - cost) / (px / 100))
+        take = min(qty, can)
+        if take <= 0:
+            break
+        n += take
+        cost += take * px / 100
+    n = int(n)
+    return (n, round(cost / n * 100, 2)) if n else (0, None)
+
+
+def walk_sell(book, side, n):
+    """Sell n contracts into the bids, best first. Anything the book can't absorb is
+    assumed sold 5c below the last level (conservative). Returns average price in cents."""
+    left, got, last = n, 0.0, None
+    for px, qty in book[side]:
+        take = min(left, qty)
+        got += take * px
+        left -= take
+        last = px
+        if left <= 0:
+            break
+    if left > 0:
+        fallback = max(1.0, (last if last is not None else 6) - 5)
+        got += left * fallback
+    return round(got / n, 2)
 
 
 def quote(m):
@@ -252,13 +310,22 @@ class PaperAccount:
     def already_traded(self, ticker):
         return ticker in self.s["traded_markets"]
 
+    def trades_in(self, ticker):
+        return self.s["traded_markets"].count(ticker)
+
+    def holding(self, ticker):
+        return any(p["ticker"] == ticker for p in self.s["positions"])
+
     # -- actions --
-    def buy(self, series, ticker, side, ask, close_time, stake_fraction=None):
-        n = contracts_for(self.balance, stake_fraction or self.cfg["stake_fraction"], ask)
+    def buy(self, series, ticker, side, ask, close_time, stake_fraction=None,
+            contracts=None, fee_rate=None):
+        n = contracts if contracts is not None else contracts_for(
+            self.balance, stake_fraction or self.cfg["stake_fraction"], ask)
         if n < 1:
             return None
         cost = round(n * ask / 100.0, 2)
-        fee = taker_fee(n, ask, self.cfg["taker_fee_rate"]) if self.cfg["include_fees"] else 0.0
+        rate = self.cfg["taker_fee_rate"] if fee_rate is None else fee_rate
+        fee = taker_fee(n, ask, rate) if self.cfg["include_fees"] else 0.0
         self.s["balance"] = round(self.s["balance"] - cost - fee, 2)
         pos = {"series": series, "ticker": ticker, "side": side, "contracts": n,
                "entry_cents": ask, "cost": cost, "entry_fee": fee,
@@ -273,7 +340,7 @@ class PaperAccount:
         n = pos["contracts"]
         proceeds = round(n * exit_cents / 100.0, 2)
         fee = 0.0
-        if how in ("stop_loss", "take_profit") and self.cfg["include_fees"]:
+        if not how.startswith("settled") and self.cfg["include_fees"]:
             fee = taker_fee(n, exit_cents, self.cfg["taker_fee_rate"])
         # Settlement has no fee on Kalshi
         self.s["balance"] = round(self.s["balance"] + proceeds - fee, 2)
@@ -335,6 +402,8 @@ class Bot:
         self.log = Log(cfg)
         self.last_skip_logged = {}
         self.last_wait = {}
+        self.pending = {}     # ticker -> resting limit order
+        self.last_exit = {}   # ticker -> epoch of last sale (scalp cooldown)
         self.name = cfg.get("name", "main")
 
     def say(self, msg):
@@ -378,34 +447,49 @@ class Bot:
 
         if secs_left > 0 and m.get("status", "open") in ("open", "active"):
             q = quote(m)
-            tp_mult, tp_cents = cfg.get("take_profit_multiple"), cfg.get("take_profit_cents")
-            targets = ([pos["entry_cents"] * tp_mult] if tp_mult else []) + ([tp_cents] if tp_cents else [])
-            tp_at = min(99, min(targets)) if targets else None
-            tbid = q.get(f"{pos['side']}_bid")
-            if tp_at and tbid is not None and tbid >= tp_at:
-                t = self.acct.close(pos, tbid, "take_profit")
+            info = self.state.info(pos["ticker"]) if self.state else {}
+            held = (now_utc() - parse_time(pos["entered_at"])).total_seconds()
+            ex = sig.exit_signal(cfg, pos, q, info, held)
+            if ex:
+                how, why = ex
+                px = self.sell_price(pos, q)
+                t = self.acct.close(pos, px, how)
+                self.last_exit[pos["ticker"]] = now_utc().timestamp()
                 self.log.trade(t)
                 self.log.decision(series=pos["series"], ticker=pos["ticker"],
-                                  seconds_left=int(secs_left), action="TAKE_PROFIT",
-                                  reason=f"{pos['side']} bid {tbid}c >= take-profit {tp_at:g}c (entry {pos['entry_cents']}c)",
-                                  balance=self.acct.balance, **q)
-                self.say(f"TAKE PROFIT {pos['ticker']} {pos['side'].upper()} sold at {tbid}c | "
-                         f"P&L ${t['pnl']:+.2f} | balance ${self.acct.balance:.2f}")
-                return cfg["position_check_interval_seconds"]
-            hit, bid = stop_loss_hit(pos["side"], q, cfg["stop_loss_cents"])
-            if hit:
-                t = self.acct.close(pos, bid, "stop_loss")
-                self.log.trade(t)
-                self.log.decision(series=pos["series"], ticker=pos["ticker"],
-                                  seconds_left=int(secs_left), action="STOP_LOSS",
-                                  reason=f"{pos['side']} bid {bid}c < {cfg['stop_loss_cents']}c",
-                                  balance=self.acct.balance, **q)
-                self.say(f"STOP LOSS {pos['ticker']} {pos['side'].upper()} sold at {bid}c | "
-                    f"P&L ${t['pnl']:+.2f} | balance ${self.acct.balance:.2f}")
+                                  seconds_left=int(secs_left), action=how.upper(),
+                                  reason=f"{why}; filled at {px}c", balance=self.acct.balance, **q)
+                self.say(f"{how.upper().replace('_', ' ')} {pos['ticker']} {pos['side'].upper()} "
+                         f"sold at {px}c ({why}) | P&L ${t['pnl']:+.2f} | balance ${self.acct.balance:.2f}")
             return cfg["position_check_interval_seconds"]
 
         # closed but not settled yet -> poll a bit slower
         return 10
+
+    def sell_price(self, pos, q):
+        """Average sale price. With realistic fills, walks the real order book."""
+        bid = q.get(f"{pos['side']}_bid") or 1
+        if not self.cfg.get("realistic_fills"):
+            return bid
+        try:
+            return walk_sell(self.data.orderbook(pos["ticker"]), pos["side"], pos["contracts"])
+        except Exception:
+            return bid
+
+    def buy_fill(self, ticker, side, q, stake):
+        """(contracts, average price) for a market buy. With realistic fills, walks the
+        real order book and never pays more than max_entry_slippage_cents over the ask."""
+        ask = q[f"{side}_ask"]
+        budget = self.acct.balance * (stake or self.cfg["stake_fraction"])
+        if self.cfg.get("realistic_fills"):
+            try:
+                book = self.data.orderbook(ticker)
+                n, avg = walk_buy(book, side, budget, ask + self.cfg["max_entry_slippage_cents"])
+                if n:
+                    return n, avg
+            except Exception:
+                pass
+        return int(math.floor(budget / (ask / 100))), ask
 
     def check_halts(self):
         s, cfg = self.acct.s, self.cfg
@@ -437,7 +521,22 @@ class Bot:
         ticker = m["ticker"]
         secs_left = (close - now).total_seconds()
 
-        if self.acct.already_traded(ticker):
+        # pending limit order on this market?
+        if ticker in self.pending:
+            return self.check_limit(series, ticker, m, secs_left)
+
+        max_n = cfg.get("max_trades_per_market", 1)
+        if self.acct.holding(ticker) or self.acct.trades_in(ticker) >= max_n:
+            return cfg["idle_interval_seconds"] if not self.acct.holding(ticker) else cfg["position_check_interval_seconds"]
+        if now.timestamp() - self.last_exit.get(ticker, 0) < cfg.get("reentry_cooldown_seconds", 10):
+            return cfg["check_interval_seconds"]
+
+        if sig.in_skip_window(close, cfg.get("skip_times_et")):
+            if self.last_skip_logged.get(ticker) != "news":
+                self.last_skip_logged[ticker] = "news"
+                self.log.decision(series=series, ticker=ticker, seconds_left=int(secs_left),
+                                  action="SKIP_MARKET", reason="news / market-open time window",
+                                  balance=self.acct.balance)
             return cfg["idle_interval_seconds"]
 
         if secs_left > cfg["entry_window_seconds"]:
@@ -445,7 +544,7 @@ class Bot:
             return max(1, min(cfg["idle_interval_seconds"], secs_left - cfg["entry_window_seconds"]))
 
         if secs_left <= cfg["entry_cutoff_seconds"]:
-            if self.last_skip_logged.get(ticker) != "cutoff":
+            if self.last_skip_logged.get(ticker) != "cutoff" and not self.acct.trades_in(ticker):
                 self.last_skip_logged[ticker] = "cutoff"
                 self.log.decision(series=series, ticker=ticker, seconds_left=int(secs_left),
                                   action="SKIP_MARKET", reason="never qualified before cutoff",
@@ -474,8 +573,18 @@ class Bot:
                                   action="WAIT", reason=reason, balance=self.acct.balance, **q)
             return cfg["check_interval_seconds"]
 
-        ask = q[f"{side}_ask"]
-        pos = self.acct.buy(series, ticker, side, ask, m.get("close_time"), stake)
+        if cfg.get("limit_improve_cents"):
+            limit = max(1, q[f"{side}_ask"] - cfg["limit_improve_cents"])
+            self.pending[ticker] = {"side": side, "limit": limit, "stake": stake,
+                                    "placed": now.timestamp(), "close_time": m.get("close_time")}
+            self.log.decision(series=series, ticker=ticker, seconds_left=int(secs_left),
+                              action="LIMIT_PLACED", reason=f"{reason}; limit buy {side} @ {limit}c",
+                              balance=self.acct.balance, **q)
+            self.say(f"LIMIT ORDER {ticker} {side.upper()} @ {limit}c (ask was {q[f'{side}_ask']}c)")
+            return cfg["check_interval_seconds"]
+
+        n, ask = self.buy_fill(ticker, side, q, stake)
+        pos = self.acct.buy(series, ticker, side, ask, m.get("close_time"), stake, contracts=n)
         if not pos:
             self.log.decision(series=series, ticker=ticker, seconds_left=int(secs_left),
                               action="WAIT", reason="balance too small for 1 contract",
@@ -488,6 +597,32 @@ class Bot:
         self.say(f"BUY {ticker} {side.upper()} x{pos['contracts']} @ {ask}c "
             f"(cost ${pos['cost']:.2f} + fee ${pos['entry_fee']:.2f}) | cash ${self.acct.balance:.2f}")
         return cfg["position_check_interval_seconds"]
+
+    def check_limit(self, series, ticker, m, secs_left):
+        """A resting limit order fills only if a seller comes down to our price."""
+        cfg, o = self.cfg, self.pending[ticker]
+        q = quote(m)
+        ask = q.get(f"{o['side']}_ask")
+        if ask is not None and ask <= o["limit"]:
+            del self.pending[ticker]
+            pos = self.acct.buy(series, ticker, o["side"], o["limit"], o["close_time"], o["stake"],
+                                fee_rate=cfg["maker_fee_rate"])
+            if pos:
+                self.log.decision(series=series, ticker=ticker, seconds_left=int(secs_left),
+                                  action=f"BUY_{o['side'].upper()}", reason=f"limit order filled @ {o['limit']}c",
+                                  balance=self.acct.balance, **q)
+                self.say(f"LIMIT FILLED {ticker} {o['side'].upper()} x{pos['contracts']} @ {o['limit']}c "
+                         f"| cash ${self.acct.balance:.2f}")
+            return cfg["position_check_interval_seconds"]
+        if now_utc().timestamp() - o["placed"] > cfg["limit_timeout_seconds"] or secs_left <= cfg["entry_cutoff_seconds"]:
+            del self.pending[ticker]
+            self.acct.s["traded_markets"].append(ticker)   # one try per market
+            self.acct.save()
+            self.log.decision(series=series, ticker=ticker, seconds_left=int(secs_left),
+                              action="LIMIT_CANCELLED", reason=f"not filled at {o['limit']}c",
+                              balance=self.acct.balance, **q)
+            self.say(f"LIMIT CANCELLED {ticker}: nobody sold at {o['limit']}c")
+        return cfg["check_interval_seconds"]
 
     def active(self):
         """False once this strategy is finished/paused and has nothing open."""
@@ -507,7 +642,8 @@ class PriceRecorder:
         self.series, self.data = base["series"], data
         self.feed = feed
         self.momentum_weight = base.get("momentum_weight", 0.5)
-        self.live = {}   # ticker -> {"model_p", "mids": deque[(epoch, yes mid)]}
+        self.live = {}   # ticker -> {"model_p", "mids": deque[(epoch, yes mid)], "jump_z", ...}
+        self.coin_z = {}  # coin -> latest jump z
         self.dir = os.path.join(base["data_dir"], "prices")
         os.makedirs(self.dir, exist_ok=True)
         self.path = os.path.join(self.dir, f"prices_{now_utc():%Y%m%dT%H%M%SZ}.csv.gz")
@@ -546,6 +682,11 @@ class PriceRecorder:
                     mid = (yb + ya) / 2 if yb is not None and ya is not None else (ya or yb)
                     st["mids"].append((ep, mid))
                     st["model_p"] = p
+                    st["is_btc"] = series == "KXBTC15M"
+                    if self.feed and spot is not None:
+                        z = sig.jump_z(self.feed.history(coin), ep)
+                        st["jump_z"] = z
+                        self.coin_z[coin] = z
                     self.buf.append([now.isoformat(timespec="seconds"), series, m["ticker"],
                                      m["close_time"], round(secs, 1), q["yes_bid"],
                                      q["yes_ask"], q["no_bid"], q["no_ask"],
@@ -573,8 +714,15 @@ class PriceRecorder:
         st = self.live.get(ticker)
         if not st:
             return {}
+        now = now_utc().timestamp()
+        mids = [(t, x) for t, x in st["mids"] if x is not None]
+        then = [x for t, x in mids if t <= now - 5]
         return {"model_p": st.get("model_p"),
-                "swing": sig.swing(st["mids"], now_utc().timestamp())}
+                "swing": sig.swing(st["mids"], now),
+                "jump_z": st.get("jump_z"),
+                "btc_jump_z": self.coin_z.get("BTC"),
+                "is_btc": st.get("is_btc"),
+                "mid_move5": (mids[-1][1] - then[-1]) if mids and then else None}
 
     def flush(self):
         self.last_flush = time.time()
@@ -644,13 +792,16 @@ def report(acct, title="PAPER RESULTS"):
         print("===============================================\n")
         return
     wins = [x for x in t if x["pnl"] > 0]
-    stops = [x for x in t if x["exit_how"] == "stop_loss"]
-    settled_losses = [x for x in t if x["exit_how"] == "settled_loss"]
     total = sum(x["pnl"] for x in t)
+    hows = {}
+    for x in t:
+        hows[x["exit_how"]] = hows.get(x["exit_how"], 0) + 1
     print(f"Closed trades    : {len(t)}")
     print(f"Wins             : {len(wins)}  ({100*len(wins)/len(t):.1f}%)")
-    print(f"Stopped out      : {len(stops)}")
-    print(f"Lost at settle   : {len(settled_losses)}  (held to the end and lost)")
+    print("How they ended   : " + ", ".join(f"{k} {v}" for k, v in sorted(hows.items())))
+    early = [x for x in t if not x["exit_how"].startswith("settled")]
+    if early:
+        print(f"Sold early       : {len(early)}, average sale {sum(x['exit_cents'] for x in early)/len(early):.1f}c")
     print(f"Total P&L        : ${total:+.2f}  ({100*total/s['starting_balance']:+.1f}%)")
     print(f"Avg win / loss   : ${sum(x['pnl'] for x in wins)/max(1,len(wins)):+.2f} / "
           f"${sum(x['pnl'] for x in t if x['pnl']<=0)/max(1,len(t)-len(wins)):+.2f}")
@@ -662,16 +813,16 @@ def report(acct, title="PAPER RESULTS"):
 def compare(bots):
     for b in bots:
         report(b.acct, f"{b.name}: {b.cfg['description']}")
-    print("\n=================== COMPARISON ===================")
-    print(f"{'strategy':<10}{'trades':>7}{'win %':>8}{'stops':>7}{'P&L':>11}{'balance':>11}")
+    print("\n======================= COMPARISON =======================")
+    print(f"{'strategy':<18}{'trades':>7}{'win %':>8}{'sold':>6}{'P&L':>11}{'balance':>11}")
     for b in bots:
         t = b.acct.s["trades"]
         wins = sum(1 for x in t if x["pnl"] > 0)
-        stops = sum(1 for x in t if x["exit_how"] == "stop_loss")
+        stops = sum(1 for x in t if not x["exit_how"].startswith("settled"))
         pnl = sum(x["pnl"] for x in t)
         wr = f"{100*wins/len(t):.0f}%" if t else "-"
-        print(f"{b.name:<10}{len(t):>7}{wr:>8}{stops:>7}{pnl:>+11.2f}{b.acct.balance:>11.2f}")
-    print("==================================================\n")
+        print(f"{b.name:<18}{len(t):>7}{wr:>8}{stops:>6}{pnl:>+11.2f}{b.acct.balance:>11.2f}")
+    print("==========================================================\n")
 
 
 def main():

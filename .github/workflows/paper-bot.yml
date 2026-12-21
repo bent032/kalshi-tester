@@ -4,10 +4,10 @@ on:
   workflow_dispatch:
     inputs:
       minutes:
-        description: "How many minutes to run (max ~340)"
-        default: "340"
+        description: "How many minutes to run (max ~330)"
+        default: "330"
   schedule:
-    # Starts a new ~5h40m run every 6 hours so the test keeps going on its own.
+    # Starts a new ~5h30m run every 6 hours so the test keeps going on its own.
     # Delete these two lines if you only want to start it by hand.
     - cron: "0 */6 * * *"
 
@@ -21,7 +21,7 @@ concurrency:
 jobs:
   run:
     runs-on: ubuntu-latest
-    timeout-minutes: 350
+    timeout-minutes: 358
     steps:
       - uses: actions/checkout@v4
 
@@ -35,17 +35,25 @@ jobs:
 
       - name: Run paper bot
         working-directory: paper_bot
-        run: python bot.py --minutes "${{ github.event.inputs.minutes || '340' }}"
+        run: python bot.py --minutes "${{ github.event.inputs.minutes || '330' }}"
 
       - name: Results
         if: always()
         working-directory: paper_bot
-        run: python bot.py --report
-
-      - name: Backtest on all recorded prices
-        if: always()
-        working-directory: paper_bot
-        run: python backtest.py
+        run: |
+          python bot.py --report | tee /tmp/report.txt
+          {
+            echo "## Paper trading results"
+            echo '```'
+            sed -n '/COMPARISON/,$p' /tmp/report.txt
+            echo '```'
+            echo "<details><summary>Every version in detail</summary>"
+            echo
+            echo '```'
+            sed '/COMPARISON/,$d' /tmp/report.txt
+            echo '```'
+            echo "</details>"
+          } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Save paper account + logs to repo
         if: always()
@@ -56,3 +64,17 @@ jobs:
           git commit -m "paper bot results $(date -u +%Y-%m-%dT%H:%MZ)" || echo "nothing to save"
           git pull --rebase
           git push
+
+      - name: Backtest on all recorded prices
+        if: always()
+        timeout-minutes: 15
+        continue-on-error: true
+        working-directory: paper_bot
+        run: |
+          python backtest.py | tee /tmp/backtest.txt
+          {
+            echo "## Backtest on all recorded prices"
+            echo '```'
+            cat /tmp/backtest.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"

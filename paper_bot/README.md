@@ -1,10 +1,12 @@
 # Kalshi 15-min paper trading bot
 
-Paper money only. The bot reads Kalshi's public market data (no API key, no account needed) and keeps a pretend balance. No real orders are ever sent.
+Paper money only. The bot reads Kalshi's public market data and live coin prices from Coinbase (no API key, no account needed) and keeps pretend balances. It never sends real orders.
 
-## 18 versions tested side by side
+## 24 versions tested side by side
 
-Each version has its own $1,000 paper balance and its own folder in `data/`. They all trade Bitcoin, Ethereum and Solana 15-min markets at the same time.
+Each version has its own $1,000 paper balance and its own folder in `data/`. They all trade the Bitcoin, Ethereum and Solana 15-min markets at the same time.
+
+**Favorite strategies** (buy the likely winner)
 
 | Version | What it does |
 |---|---|
@@ -14,16 +16,34 @@ Each version has its own $1,000 paper balance and its own folder in `data/`. The
 | `last_90s` | baseline, but only buys in the last 90 seconds |
 | `last_90s_nostop` | last 90 seconds and no stop loss |
 | `btc_confirm` | baseline, but only buys if the coin-price model gives that side 90%+ |
-| `btc_predict` | the model picks the side: buys whenever the model's odds beat Kalshi's price by 5c or more (prices 50-95c, model 75%+, no stop) |
 | `smart_size` | baseline, but bets 7.5-8% on risky trades and 10-12% on safe ones |
-| `underdog` | in swingy markets (moved 25c+ in the last minute), buys the cheap side at 3-15c and holds |
+| `model_stop` | baseline, but sells when the coin-price model drops below 60%, before Kalshi's price crashes, instead of using the 70c stop |
+| `avoid_news` | baseline, but skips weekday news and market-open times (8:20-8:50, 9:20-9:50, 1:50-2:20, 3:50-4:10 New York) |
+| `limit_entry` | baseline, but places a limit order 2c below the asking price (cheaper, with a lower fee) and cancels it if it isn't filled in 15s |
+
+**Model and speed strategies**
+
+| Version | What it does |
+|---|---|
+| `btc_predict` | the model picks the side: buys whenever the model's odds beat Kalshi's price by 5c or more (prices 50-95c, model 75%+, no stop) |
+| `lag_snipe` | at any time in the market: if the coin's real price jumps sharply and Kalshi hasn't caught up yet, buys and holds to the end |
+| `lag_scalp` | same entry as lag_snipe, but sells once Kalshi catches up: at +6c profit, at -6c, or after 30 seconds. Up to 5 trades per market |
+| `follow_btc` | Ethereum and Solana only: Bitcoin just jumped and this coin hasn't followed yet. Same scalp exits as lag_scalp |
+
+**Underdog strategies** (buy the cheap side in swingy markets)
+
+| Version | What it does |
+|---|---|
+| `underdog` | when the market moved 25c+ in the last minute, buys the cheap side at 3-15c and holds |
 | `underdog_tp2x` ... `underdog_tp8x` | underdog, but sells when the price hits 2x, 3x, 4x, 5x, 6x or 8x what it paid |
 | `underdog_tp50c`, `underdog_tp80c` | underdog, but sells when the price reaches 50c or 80c |
 | `underdog_small` | underdog with only 3% per trade |
 
-### The coin-price model
+To add or change a version, edit the `strategies` list at the bottom of `config.json`. Results from earlier rule sets are in `data/run1_archive/` and `data/run2_archive/`.
 
-Kalshi decides each market by the coin's average price over the final minute compared with the target price. The bot reads the live price from Coinbase every second (Kraken as backup). From where the price is now, how much it has been jumping around, and which way it moved over the last minute, the model works out the odds that the final-minute average ends above the target. `momentum_weight` in `config.json` (0 = ignore direction, 1 = trust it fully) sets how much the last minute's direction counts.
+## The coin-price model
+
+Kalshi decides each market by comparing the coin's average price over the final minute with the target price (`floor_strike`). Every second, the bot reads the live price from Coinbase (with Kraken as backup). The model looks at three things: where the price is now, how much it has been jumping around, and which way it moved over the last minute. From those it works out the odds that the final-minute average ends above the target. `momentum_weight` in `config.json` sets how much the last minute's direction counts (0 = ignore it, 1 = trust it fully).
 
 How `smart_size` decides how much to bet. Confidence is the model's odds, or the price if the model has no data:
 
@@ -34,68 +54,89 @@ How `smart_size` decides how much to bet. Confidence is the model's odds, or the
 | 88-92% | 8% | 8% |
 | under 88% | 7.5% | 7.5% |
 
-To add or change a version, edit the `strategies` list at the bottom of `config.json`. `python bot.py --report` prints a comparison table. Earlier results (old rules) are in `data/run1_archive/` and `data/run2_archive/`.
+## Slippage: how the bot measures it and cuts it
+
+- **Realistic fills** (`realistic_fills: true`): every paper buy and sell reads Kalshi's real order book and fills level by level, the way a real order would. Buys never pay more than `max_entry_slippage_cents` (3c) over the asking price. If a sale is bigger than the order book can take, the rest is assumed to sell 5c below the last level, which is deliberately pessimistic.
+- **Model stop** (`model_stop`): the real coin price moves before Kalshi's price does, so the model can tell a trade is going bad while Kalshi still shows a decent price. Selling then beats selling after the crash.
+- **Limit orders** (`limit_entry`): instead of paying the asking price, the bot waits a few seconds for a seller to come down 2c. That gives a better price and a lower fee, but some orders don't fill.
+- **Skip the wild times** (`avoid_news`, `last_90s`): fewer gaps mean less slippage.
 
 ## Price recording and backtesting
 
-While it runs, the bot also saves every 15-min market's prices (all 3 coins) once a second (`data/prices/prices_*.csv.gz`), plus the live coin price, the target price, the model's odds, and how each market ended (`data/prices/results.csv`). It keeps recording even when every version is paused.
+While it runs, the bot records every 15-min market (all 3 coins) once a second: Kalshi's prices, the live coin price, the target, and the model's odds. Files are `data/prices/prices_*.csv.gz`, and how each market ended goes in `data/prices/results.csv`. Recording continues even when every version is paused.
 
-`python backtest.py` replays all of that through 384 favorite rule combinations: stop loss (none/65/70/75), entry window (180/90/60 seconds), max entry (90/95), entry price (81/85), hold (0 or 10 seconds) and calm (off or 15c) and model (off or 90%).
+`python backtest.py` replays all of it with $100 per trade (fees included) and prints:
 
-- **hold**: the price has to stay qualified this many seconds before buying, so the bot doesn't buy a quick spike.
-- **calm**: skip the market if the price swung more than this many cents in the last 60 seconds.
-- **model**: only buy if the coin-price model agrees.
-
-It also tests 36 underdog setups: max price, how swingy, and take profit (none, 2x-8x, 50c, 80c) and 4 predict setups (model odds and edge). It then shows how many markets per hour gave a trade chance, plus the best rule's results by time of day (New York time) and by coin. Each combination puts $100 per trade, with fees included, and the results are ranked by P&L. Every GitHub run prints this table at the end. Options:
+1. **Favorite table**: 384 combinations of stop loss, entry window, max price, entry price, hold (the price must stay qualified 10s), calm (skip if the price swung more than 15c) and model filter.
+2. **Slippage table**: the same entry with a price stop, a model stop or no stop, each with market and limit entry.
+3. **Underdog table**: 36 setups (max price, how swingy, take profit none/2x-8x/50c/80c).
+4. **Predict table**: the model picks the side (4 setups).
+5. **Lag table**: jump size × gap × hold or scalp (12 setups).
+6. **Honest check**: picks the best rules using only the earlier 60% of markets, then shows how those exact rules did on the later 40%. If a rule only looked good on the early markets, it was luck.
+7. **Model accuracy**: when the model says 80-90% YES, how often YES really won, side by side with Kalshi's own price. A lower error score means more accurate.
+8. **Times of day**: how many markets per hour gave a trade chance, plus the best rules' P&L by hour (New York time) and by coin.
 
 ```
-python backtest.py --stops 65,70,75,none --windows 180,90 --caps 95 --entries 81,85
-python backtest.py --trades "stop70 win90 cap95 entry81"    # list that combo's trades
+python backtest.py --series KXBTC15M          # Bitcoin only
+python backtest.py --top 30                   # more rows per table
+python backtest.py --trades "lag z3 gap5 hold"   # every trade one rule made
 ```
+
+## On GitHub
+
+Go to **Actions → Kalshi paper bot → Run workflow**. Each run lasts about 5.5 hours, saves `data/` back to the repo, and starts again every 6 hours with the same balances. **Every run's page shows the results table and the full backtest at the top**, so you can check them on your phone.
 
 ## Base rules (all editable in `config.json`)
 
 | Setting | Default | Meaning |
 |---|---|---|
-| `series` | BTC, ETH, SOL | Markets to watch. Add more later, e.g. `"KXETH15M"`, `"KXSOL15M"` |
-| `entry_window_seconds` | 180 | Only trade in the last 3:00 of each 15-min market |
-| `entry_cutoff_seconds` | 30 | Don't open new trades with under 0:30 left |
-| `entry_threshold_cents` | 81 | Buy Yes or No when its price is ≥ 81¢ |
+| `series` | BTC, ETH, SOL | Markets to watch |
+| `entry_window_seconds` | 180 | Only trade in the last 3:00 of each market |
+| `entry_cutoff_seconds` | 30 | No new trades with under 0:30 left |
+| `entry_threshold_cents` | 81 | Buy Yes or No when its price is ≥ 81c |
 | `max_entry_price_cents` | 95 | Skip if it's above this (too little upside) |
-| `stop_loss_cents` | 70 | Sell right away if your side's bid drops below 70¢ |
+| `stop_loss_cents` | 70 | Sell if your side's bid drops below 70c (0 = no stop) |
 | `stake_fraction` | 0.10 | Each trade uses 10% of the paper balance |
-| `check_interval_seconds` | 1 | How often to re-check prices while waiting to enter |
-| `position_check_interval_seconds` | 1 | How often to check the stop loss while holding |
-| `starting_paper_balance` | 1000 | Fake starting money |
-| `include_fees` | true | Charges Kalshi's taker fee so results are realistic |
-| `daily_loss_limit_fraction` | 0 (off) | Stop for the day after losing this share (e.g. 0.15) |
-| `max_consecutive_losses` | 0 (off) | Pause after this many losses in a row (restart with `--resume`) |
-| `stop_after_trades` | 100 | End the test after 100 closed trades |
+| `check_interval_seconds` | 1 | How often to check prices |
+| `realistic_fills` | true | Fill paper trades from the real order book |
+| `max_trades_per_market` | 1 | Scalping versions allow 5 |
+| `include_fees` | true | Charges Kalshi's fees (7% taker formula; 1.75% for limit orders) |
+| `daily_loss_limit_fraction` | 0 (off) | Stop for the day after losing this share |
+| `max_consecutive_losses` | 0 (off) | Pause after this many losses in a row |
+| `stop_after_trades` | 100 | Each version stops after 100 closed trades |
 
-Rules that aren't in the table: the bot makes one trade per market and never re-enters, even after a stop loss. It skips the market if both sides show ≥ 81¢. If it can't reach Kalshi, it stops trading and tries again.
+## Run it on a computer
 
-## Run it
-
-On your computer (Python 3.9+, nothing to install):
+Python 3.9+, nothing to install:
 
 ```
-python bot.py              # run until 100 trades or Ctrl+C
+python bot.py              # run
 python bot.py --report     # see results
-python bot.py --resume     # continue after a 3-loss pause
-python bot.py --reset      # wipe the paper account and start over
+python bot.py --resume     # continue after a pause
+python bot.py --reset      # wipe all paper accounts
 python -m unittest -v      # offline tests
+python backtest.py         # backtest recorded prices
 ```
-
-On GitHub: push this folder to your repo. Go to **Actions → Kalshi paper bot → Run workflow**. Each run lasts about 5h40m and saves `data/` back to the repo. The schedule then starts a new run every 6 hours, which carries on with the same balance.
 
 ## Output files
 
-Each version's folder (`data/baseline/`, `data/no_stop/` and so on) holds:
+Each version's folder (`data/baseline/` and so on) holds:
 
-- `trades.csv`: every closed trade with side, entry, exit, how it exited (win, stop loss, or loss at settlement), P&L, and balance.
-- `decisions.csv`: every check the bot made and why it waited, bought, skipped, or sold.
+- `trades.csv`: every closed trade with side, entry, exit, how it ended (settled win or loss, stop loss, model stop, take profit, scalp profit, scalp stop or scalp timeout), P&L and balance.
+- `decisions.csv`: every decision and the reason for it.
 - `paper_state.json`: the current paper balance and open positions.
 
-## Paper vs. real
+## Before using real money: checklist
 
-Paper fills are optimistic. The bot assumes it buys at the ask and sells at the bid, filling the full amount instantly. Real orders can fill partly or at a worse price, especially when the market moves fast near the close. A sudden drop can also skip right past the stop, and the real sale would happen lower. The report counts trades that lost at settlement separately so you can see how often that happens.
+Don't switch any strategy to real money until all of these are true:
+
+- [ ] **300+ trades** for that strategy, live paper and backtest combined
+- [ ] **Profitable in the honest check**: still making money on the later markets it wasn't chosen on
+- [ ] **Profitable after fees with realistic fills**: the paper results here already include both
+- [ ] **Holds up across coins and times of day**: not just one lucky coin or hour
+- [ ] **Model accuracy checked**: if the strategy uses the model, the model's error score should beat Kalshi's price
+- [ ] **Start tiny**: 1-2% per trade, for a couple of weeks, and compare real fills with paper fills
+- [ ] **Kalshi account**: you must be 18+. Keep the API key in GitHub Secrets, never in the code
+- [ ] **Hosting**: GitHub Actions is meant for testing software. For a live bot, use a small server, such as the Oracle Cloud free tier
+
+Paper results are still a little optimistic even with realistic fills: real orders take time to arrive, and other traders react to you.

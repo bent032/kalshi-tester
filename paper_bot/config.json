@@ -36,6 +36,25 @@
   "underdog_min_cents": 3,
   "underdog_max_cents": 15,
   "underdog_min_swing_cents": 25,
+  "take_profit_cents": null,
+  "realistic_fills": true,
+  "max_entry_slippage_cents": 3,
+  "max_trades_per_market": 1,
+  "reentry_cooldown_seconds": 10,
+  "model_stop_prob": null,
+  "scalp_target_cents": null,
+  "scalp_stop_cents": null,
+  "scalp_max_hold_seconds": null,
+  "lag_min_z": 3,
+  "lag_min_gap_cents": 8,
+  "lag_min_price_cents": 10,
+  "lag_max_price_cents": 90,
+  "follow_min_btc_z": 3,
+  "follow_max_own_z": 1.5,
+  "skip_times_et": [],
+  "limit_improve_cents": 0,
+  "limit_timeout_seconds": 15,
+  "maker_fee_rate": 0.0175,
   "strategies": [
     {
       "name": "baseline",
@@ -181,7 +200,80 @@
         "stop_loss_cents": 0,
         "stake_fraction": 0.03
       }
+    },
+    {
+      "name": "model_stop",
+      "description": "baseline, but sells when the coin-price model drops below 60% (before Kalshi's price crashes) instead of the 70c stop",
+      "overrides": {
+        "model_stop_prob": 0.6,
+        "stop_loss_cents": 0
+      }
+    },
+    {
+      "name": "lag_snipe",
+      "description": "any time in the market: coin price jumps, Kalshi hasn't caught up -> buy, hold to the end",
+      "overrides": {
+        "mode": "lag",
+        "entry_window_seconds": 840,
+        "stop_loss_cents": 0
+      }
+    },
+    {
+      "name": "lag_scalp",
+      "description": "same entry as lag_snipe, but sells once Kalshi catches up: +6c profit, -6c stop, or 30s max (up to 5 trades per market)",
+      "overrides": {
+        "mode": "lag",
+        "scalp_target_cents": 6,
+        "scalp_stop_cents": 6,
+        "scalp_max_hold_seconds": 30,
+        "max_trades_per_market": 5,
+        "entry_window_seconds": 840,
+        "stop_loss_cents": 0
+      }
+    },
+    {
+      "name": "follow_btc",
+      "description": "ETH/SOL only: BTC jumps, this coin hasn't followed yet -> buy, scalp exits like lag_scalp",
+      "overrides": {
+        "mode": "follow_btc",
+        "scalp_target_cents": 6,
+        "scalp_stop_cents": 6,
+        "scalp_max_hold_seconds": 30,
+        "max_trades_per_market": 5,
+        "entry_window_seconds": 840,
+        "stop_loss_cents": 0
+      }
+    },
+    {
+      "name": "avoid_news",
+      "description": "baseline, but skips weekday news / market-open times (8:20-8:50, 9:20-9:50, 1:50-2:20, 3:50-4:10 NY)",
+      "overrides": {
+        "skip_times_et": [
+          [
+            "08:20",
+            "08:50"
+          ],
+          [
+            "09:20",
+            "09:50"
+          ],
+          [
+            "13:50",
+            "14:20"
+          ],
+          [
+            "15:50",
+            "16:10"
+          ]
+        ]
+      }
+    },
+    {
+      "name": "limit_entry",
+      "description": "baseline, but places a limit order 2c below the ask (cheaper, lower fee) and cancels if not filled in 15s",
+      "overrides": {
+        "limit_improve_cents": 2
+      }
     }
-  ],
-  "take_profit_cents": null
+  ]
 }
