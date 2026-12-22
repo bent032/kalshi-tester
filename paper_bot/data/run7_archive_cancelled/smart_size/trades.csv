@@ -1,0 +1,2 @@
+series,ticker,side,contracts,entry_cents,cost,entry_fee,entered_at,exit_how,exit_cents,exit_fee,exited_at,pnl,balance_after,ideal_entry,ideal_exit,pnl_simple
+KXSOL15M,KXSOL15M-26DEC221345-45,yes,86,93.6,80.5,0.37,2026-12-22T18:42:36.113664+00:00,settled_win,100,0.0,2026-12-22T18:45:18.675912+00:00,5.13,1085.86,93.6,100,5.13

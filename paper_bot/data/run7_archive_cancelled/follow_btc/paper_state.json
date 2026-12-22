@@ -1,0 +1,35 @@
+{
+  "balance": 1036.86,
+  "starting_balance": 1057.24,
+  "positions": [],
+  "trades": [
+    {
+      "series": "KXETH15M",
+      "ticker": "KXETH15M-26DEC221400-00",
+      "side": "no",
+      "contracts": 165,
+      "entry_cents": 64.0,
+      "cost": 105.6,
+      "entry_fee": 2.67,
+      "ideal_entry": 64.0,
+      "entry_fee_rate": 0.07,
+      "entered_at": "2026-12-22T18:47:29.183676+00:00",
+      "close_time": "2026-12-22T19:00:00Z",
+      "exit_cents": 55.0,
+      "exit_fee": 2.86,
+      "exit_how": "scalp_stop",
+      "exited_at": "2026-12-22T18:47:42.673366+00:00",
+      "pnl": -20.38,
+      "ideal_exit": 55.0,
+      "pnl_simple": -20.38,
+      "balance_after": 1036.86
+    }
+  ],
+  "traded_markets": [
+    "KXETH15M-26DEC221400-00"
+  ],
+  "consecutive_losses": 1,
+  "day": "2026-12-22",
+  "day_start_balance": 1057.24,
+  "halted": null
+}

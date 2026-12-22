@@ -1,0 +1,35 @@
+{
+  "balance": 1085.86,
+  "starting_balance": 1080.73,
+  "positions": [],
+  "trades": [
+    {
+      "series": "KXSOL15M",
+      "ticker": "KXSOL15M-26DEC221345-45",
+      "side": "yes",
+      "contracts": 86,
+      "entry_cents": 93.6,
+      "cost": 80.5,
+      "entry_fee": 0.37,
+      "ideal_entry": 93.6,
+      "entry_fee_rate": 0.07,
+      "entered_at": "2026-12-22T18:42:36.113664+00:00",
+      "close_time": "2026-12-22T18:45:00Z",
+      "exit_cents": 100,
+      "exit_fee": 0.0,
+      "exit_how": "settled_win",
+      "exited_at": "2026-12-22T18:45:18.675912+00:00",
+      "pnl": 5.13,
+      "ideal_exit": 100,
+      "pnl_simple": 5.13,
+      "balance_after": 1085.86
+    }
+  ],
+  "traded_markets": [
+    "KXSOL15M-26DEC221345-45"
+  ],
+  "consecutive_losses": 0,
+  "day": "2026-12-22",
+  "day_start_balance": 1080.73,
+  "halted": null
+}
