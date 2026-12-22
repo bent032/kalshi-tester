@@ -1,11 +1,13 @@
 {
- "balance": 944.52,
- "starting_balance": 944.52,
- "positions": [],
- "trades": [],
- "traded_markets": [],
- "consecutive_losses": 0,
- "day": "2026-12-22",
- "day_start_balance": 944.52,
- "halted": null
+  "balance": 944.52,
+  "starting_balance": 944.52,
+  "positions": [],
+  "trades": [],
+  "traded_markets": [
+    "KXSOL15M-26DEC221345-45"
+  ],
+  "consecutive_losses": 0,
+  "day": "2026-12-22",
+  "day_start_balance": 944.52,
+  "halted": null
 }

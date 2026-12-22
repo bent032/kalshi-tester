@@ -1,1 +1,2 @@
 series,ticker,side,contracts,entry_cents,cost,entry_fee,entered_at,exit_how,exit_cents,exit_fee,exited_at,pnl,balance_after,ideal_entry,ideal_exit,pnl_simple
+KXETH15M,KXETH15M-26DEC221400-00,no,165,64.0,105.6,2.67,2026-12-22T18:47:29.183676+00:00,scalp_stop,55.0,2.86,2026-12-22T18:47:42.673366+00:00,-20.38,1036.86,64.0,55.0,-20.38
