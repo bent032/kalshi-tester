@@ -39,7 +39,7 @@ Each version has its own $1,000 paper balance and its own folder in `data/`. The
 | `underdog_tp50c`, `underdog_tp80c` | underdog, but sells when the price reaches 50c or 80c |
 | `underdog_small` | underdog with only 3% per trade |
 
-To add or change a version, edit the `strategies` list at the bottom of `config.json`. Results from earlier rule sets are in `data/run1_archive/`, `data/run2_archive/` and `data/run3_archive_stale_prices/` (run 3 used 15-second-old prices, so don't trust it).
+To add or change a version, edit the `strategies` list at the bottom of `config.json`. Results from earlier rule sets are in `data/run1_archive/`, `data/run2_archive/` and `data/run3_archive_stale_prices/` and `data/run4_archive_test/` (runs 3 and 4 used old prices, so don't trust them).
 
 ## The coin-price model
 
@@ -56,7 +56,12 @@ How `smart_size` decides how much to bet. Confidence is the model's odds, or the
 
 ## Where prices come from (important)
 
-Kalshi's market summary (`GET /markets`) only refreshes its prices about every **15 seconds**. The **order book** is live. So every tick, the bot reads each open market's order book, takes the best prices from it, and makes every decision and fill from that same snapshot. The market summary is only used for the close time, target and result, and is re-read every 5 seconds. Recorded price files have a `live` column (1 = order-book prices).
+Kalshi's market summary (`GET /markets`) only refreshes its prices about every **15 seconds**. The **order book** is live. So every tick, the bot reads each open market's order book, takes the best prices from it, and makes every decision and fill from that same snapshot. The market summary is only used for the close time, target and result, and is re-read every 5 seconds. The order books for all coins are fetched at the same time. Prices up to 3 seconds old count as live, which is still far fresher than the summary. Recorded price files have a `live` column (1 = order-book prices) and a `book_age` column (seconds). Every run writes `data/health.json` with:
+
+- the share of checks that used live prices
+- the average price age
+- Kalshi's request speed
+- the Coinbase stream status
 
 ## Speed
 

@@ -90,7 +90,7 @@ class CachedData:
       - the market summary (close time, target, result) is re-read every 5 seconds,
         in one batched request.
     Finding which market is current happens every 30 seconds or when a market closes."""
-    def __init__(self, inner, ttl=0.9, discover_every=30, summary_every=5, book_ttl=1.0):
+    def __init__(self, inner, ttl=3.0, discover_every=30, summary_every=5, book_ttl=3.0):
         self.inner, self.ttl = inner, ttl
         self.discover_every, self.summary_every, self.book_ttl = discover_every, summary_every, book_ttl
         self.cache = {}        # ("m", ticker) -> (fetched_at, market dict with live prices)
@@ -101,6 +101,8 @@ class CachedData:
         self.series = []
         self.batch_books_ok = True
         self.requests = 0
+        self.pool = None
+        self.stats = {"ticks": 0, "book_ages": 0.0, "book_reads": 0, "live_reads": 0, "book_errors": 0}
 
     def _cached(self, key, fn):
         hit = self.cache.get(key)
@@ -112,11 +114,16 @@ class CachedData:
 
     def _with_live_prices(self, ticker, m):
         hit = self.books.get(ticker)
+        self.stats["book_reads"] += 1
         if not hit or time.time() - hit[0] > self.book_ttl:
             return m
+        age = time.time() - hit[0]
         m = {k: v for k, v in m.items() if not k.endswith(("_bid_dollars", "_ask_dollars"))}
         m.update(book_quote(hit[1]))
         m["_live"] = True
+        m["_book_age"] = round(age, 2)
+        self.stats["live_reads"] += 1
+        self.stats["book_ages"] += age
         return m
 
     def _fetch_books(self, tickers):
@@ -134,13 +141,26 @@ class CachedData:
                     raise
                 self.batch_books_ok = False   # not allowed without login: one at a time from now on
         if hasattr(self.inner, "orderbook"):
-            for t in tickers:
+            # all at the same time, so the slowest one sets the pace (not the sum of all)
+            from concurrent.futures import ThreadPoolExecutor
+            if self.pool is None:
+                self.pool = ThreadPoolExecutor(max_workers=6)
+            futs = {t: self.pool.submit(self.inner.orderbook, t) for t in tickers}
+            for t, f in futs.items():
                 self.requests += 1
-                self.books[t] = (time.time(), self.inner.orderbook(t))
+                try:
+                    self.books[t] = (time.time(), f.result(timeout=10))
+                except ConnectionError as e:
+                    if "429" in str(e):
+                        raise
+                    self.stats["book_errors"] += 1
+                except Exception:
+                    self.stats["book_errors"] += 1
 
     def refresh(self, series_list=None):
         """Call once per tick, before the strategies run."""
         now = time.time()
+        self.stats["ticks"] += 1
         live = []   # markets that are open right now: these get live order-book prices
         for series in series_list or self.series:
             disc = self.current.get(series)
@@ -198,7 +218,21 @@ class CachedData:
 
     def market(self, ticker):
         self.wanted[ticker] = time.time()
+        hit = self.cache.get(("m", ticker))
+        if hit and hit[1].get("_live") and time.time() - hit[0] <= self.book_ttl:
+            return hit[1]     # this tick's live prices: never swap them for the 15s-old summary
         return self._cached(("m", ticker), lambda: self.inner.market(ticker))
+
+    def health(self):
+        st = dict(self.stats)
+        st["live_share"] = round(st["live_reads"] / st["book_reads"], 3) if st["book_reads"] else None
+        st["avg_book_age_s"] = round(st["book_ages"] / st["live_reads"], 2) if st["live_reads"] else None
+        st["batch_order_books_allowed"] = self.batch_books_ok
+        n, secs = getattr(self.inner, "req_count", 0), getattr(self.inner, "req_seconds", 0.0)
+        st["kalshi_requests"] = n
+        st["avg_request_ms"] = round(1000 * secs / n) if n else None
+        st.pop("book_ages")
+        return st
 
     def orderbook(self, ticker):
         """The same order book the decision was made from (if fresh), so fills match decisions."""
@@ -228,14 +262,18 @@ class KalshiData:
     def __init__(self, base_urls, timeout=10):
         self.base_urls = list(base_urls)
         self.timeout = timeout
-        self.conns = {}
+        self.conns = {}          # (thread, host) -> connection (one per thread: they can't be shared)
+        self.req_count = 0
+        self.req_seconds = 0.0
         # behind a proxy (e.g. some sandboxes), plain urllib handles it; GitHub has none
         self.use_urllib = bool(os.environ.get("HTTPS_PROXY") or os.environ.get("https_proxy"))
 
     def _get_keepalive(self, base, path_query):
         import http.client
+        import threading
         u = urllib.parse.urlsplit(base)
-        conn = self.conns.get(u.netloc)
+        key = (threading.get_ident(), u.netloc)
+        conn = self.conns.get(key)
         if conn is None:
             conn = http.client.HTTPSConnection(u.netloc, timeout=self.timeout)
         try:
@@ -245,9 +283,9 @@ class KalshiData:
             body = r.read()
         except Exception:
             conn.close()
-            self.conns.pop(u.netloc, None)
+            self.conns.pop(key, None)
             raise
-        self.conns[u.netloc] = conn
+        self.conns[key] = conn
         if r.status == 429:
             raise ConnectionError("Kalshi rate limit (429): slowing down")
         if r.status >= 400:
@@ -255,6 +293,14 @@ class KalshiData:
         return json.loads(body.decode())
 
     def _get(self, path, params=None):
+        started = time.time()
+        try:
+            return self._get_any(path, params)
+        finally:
+            self.req_count += 1
+            self.req_seconds += time.time() - started
+
+    def _get_any(self, path, params=None):
         query = ("?" + urllib.parse.urlencode(params, safe=",")) if params else ""
         last_err = None
         for base in self.base_urls:
@@ -813,7 +859,7 @@ class PriceRecorder:
       data/prices/prices_<run start>.csv.gz   one row per market per second
       data/prices/results.csv                 ticker, close time, YES/NO result"""
     COLS = ["time", "series", "ticker", "close_time", "seconds_left",
-            "yes_bid", "yes_ask", "no_bid", "no_ask", "spot", "target", "model_p", "live"]
+            "yes_bid", "yes_ask", "no_bid", "no_ask", "spot", "target", "model_p", "live", "book_age"]
 
     def __init__(self, base, data, feed=None):
         self.series, self.data = base["series"], data
@@ -876,7 +922,7 @@ class PriceRecorder:
                                      q["yes_ask"], q["no_bid"], q["no_ask"],
                                      None if spot is None else round(spot, 2), target,
                                      None if p is None else round(p, 4),
-                                     1 if m.get("_live") else 0])
+                                     1 if m.get("_live") else 0, m.get("_book_age")])
                     if m["ticker"] not in self.done:
                         self.pending[m["ticker"]] = (series, m["close_time"], close)
         # look up results of markets that have closed
@@ -926,7 +972,26 @@ class PriceRecorder:
         self.buf = []
 
 
+def write_health(recorder, started_at):
+    """data/health.json: proof the run used live prices, for checking without the logs."""
+    h = {"run_started": started_at, "run_ended": now_utc().isoformat(timespec="seconds")}
+    if hasattr(recorder.data, "health"):
+        h["kalshi"] = recorder.data.health()
+    feed = recorder.feed
+    st = getattr(feed, "stream", None) if feed else None
+    if st is not None:
+        h["coinbase_stream"] = {"messages": st.messages, "connected_at_end": st.connected,
+                                "connects": getattr(st, "connects", None)}
+    if feed is not None:
+        h["coin_price_failures"] = feed.errors
+    path = os.path.join(os.path.dirname(recorder.dir), "health.json")
+    with open(path, "w") as f:
+        json.dump(h, f, indent=2)
+    say("health: " + json.dumps(h))
+
+
 def run_all(bots, minutes=None, recorder=None):
+    started_at = now_utc().isoformat(timespec="seconds")
     deadline = time.time() + minutes * 60 if minutes else None
     for b in bots:
         b.say(f"started | {b.cfg['description']} | balance ${b.acct.balance:.2f}")
@@ -964,6 +1029,7 @@ def run_all(bots, minutes=None, recorder=None):
     finally:
         if recorder:
             recorder.flush()
+            write_health(recorder, started_at)
     compare(bots)
 
 
@@ -1041,8 +1107,7 @@ def main():
                     os.remove(p)
         print("All paper accounts reset.")
         return
-    data = CachedData(KalshiData(base["api_base_urls"]), ttl=0.2,
-                      book_ttl=max(1.0, 2 * base.get("tick_seconds", 0.5)))
+    data = CachedData(KalshiData(base["api_base_urls"]))
     stream = None
     if base.get("price_stream", True):
         stream = sig.CoinbaseStream([sig.coin_for(x) for x in base["series"]])

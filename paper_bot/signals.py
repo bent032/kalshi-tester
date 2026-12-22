@@ -58,6 +58,7 @@ class CoinbaseStream:
         self.prices = {}            # coin -> (received_at, price)
         self.connected = False
         self.messages = 0
+        self.connects = 0
         if start:
             import threading
             threading.Thread(target=self._run, daemon=True).start()
@@ -81,6 +82,7 @@ class CoinbaseStream:
                 ws.send(json.dumps({"type": "subscribe", "channels": ["ticker"],
                                     "product_ids": [f"{c}-USD" for c in self.coins]}))
                 self.connected, backoff = True, 1
+                self.connects += 1
                 while True:
                     self.handle(ws.recv())
             except Exception as e:

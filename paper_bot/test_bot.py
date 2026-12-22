@@ -1,4 +1,5 @@
 import json
+import time
 """Offline tests: run with  python -m unittest -v"""
 import os
 import shutil
@@ -558,6 +559,16 @@ class SpeedTests(unittest.TestCase):
         inner.calls.clear()
         d.refresh(series)
         self.assertEqual(inner.calls, ["summary", "books"])
+
+    def test_strategies_never_get_stale_summary_when_live(self):
+        class Inner:
+            def market(s, t):
+                return {"ticker": t, "yes_bid_dollars": "0.3000", "yes_ask_dollars": "0.3100"}
+        d = bot.CachedData(Inner())
+        d.summary["X"] = (time.time(), {"ticker": "X", "yes_bid_dollars": "0.3000", "yes_ask_dollars": "0.3100"})
+        d.books["X"] = (time.time() - 1.5, bot.parse_book({"orderbook": {"yes": [[88, 5]], "no": [[11, 5]]}}))
+        d.cache[("m", "X")] = (time.time() - 1.5, d._with_live_prices("X", d.summary["X"][1]))
+        self.assertEqual(bot.quote(d.market("X"))["yes_bid"], 88)   # 1.5s-old live book beats the summary
 
     def test_books_fall_back_to_one_at_a_time(self):
         class Inner:
