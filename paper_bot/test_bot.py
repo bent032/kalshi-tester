@@ -14,6 +14,7 @@ def make_cfg(tmp):
     with open(os.path.join(bot.HERE, "config.json")) as f:
         cfg = json.load(f)
     cfg["data_dir"] = tmp
+    cfg["require_live_prices"] = False   # most tests use fake prices; RequireLiveTests checks the real setting
     return cfg
 
 
@@ -242,9 +243,24 @@ class RecorderAndBacktestTests(unittest.TestCase):
         bot.now_utc = self._orig
         shutil.rmtree(self.tmp)
 
+    def test_backtest_skips_stale_rows(self):
+        import backtest
+        self.base["series"] = ["KXBTC15M"]
+        rec = bot.PriceRecorder(self.base, self.data)   # not live
+        for secs in (150, 120):
+            self.clock.t = self.close - timedelta(seconds=secs)
+            self.data.set(90, 89)
+            rec.tick()
+        self.data.m.update(status="settled", result="yes")
+        self.clock.t = self.close + timedelta(seconds=30)
+        rec.tick()
+        rec.flush()
+        self.assertEqual(backtest.load(rec.dir), {})
+
     def test_record_then_backtest(self):
         import backtest
         self.base["series"] = ["KXBTC15M"]
+        self.data.m["_live"] = True          # recorded prices count only when live
         rec = bot.PriceRecorder(self.base, self.data)
         # 150s left: yes 90; 100s left: crash to yes bid 60; 60s left: recovers; settles YES
         path = [(170, 70, 69), (150, 90, 89), (120, 88, 87), (100, 61, 60), (60, 92, 91), (40, 97, 96)]
@@ -622,6 +638,37 @@ class SpeedTests(unittest.TestCase):
                 rec.tick()
             self.assertEqual(len(rec.buf), 2)
             self.assertEqual(len(rec.live["KXBTC15M-TEST"]["mids"]), 8)
+        finally:
+            bot.now_utc = orig
+            shutil.rmtree(tmp)
+
+
+class RequireLiveTests(unittest.TestCase):
+    def test_no_trades_or_exits_on_stale_prices(self):
+        tmp = tempfile.mkdtemp()
+        cfg = make_cfg(tmp)
+        cfg.update(require_live_prices=True)
+        close = datetime(2026, 12, 21, 15, 15, tzinfo=timezone.utc)
+        clock = Clock(close - timedelta(seconds=120))
+        orig, bot.now_utc = bot.now_utc, clock
+        try:
+            d = FakeData(close)                  # FakeData prices are NOT marked live
+            d.set(90, 89)
+            b = bot.Bot(cfg, data=d)
+            b.step()
+            self.assertEqual(b.acct.s["positions"], [])
+            self.assertGreater(b.no_live, 0)
+            d.m["_live"] = True                  # live prices arrive -> it trades
+            b.step()
+            self.assertEqual(len(b.acct.s["positions"]), 1)
+            del d.m["_live"]
+            d.set(50, 49)                        # stale crash: must NOT stop out on it
+            clock.t += timedelta(seconds=10)
+            b.step()
+            self.assertEqual(b.acct.s["trades"], [])
+            d.m["_live"] = True                  # live crash: now it sells
+            b.step()
+            self.assertEqual(b.acct.s["trades"][0]["exit_how"], "stop_loss")
         finally:
             bot.now_utc = orig
             shutil.rmtree(tmp)

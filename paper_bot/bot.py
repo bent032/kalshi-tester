@@ -624,6 +624,7 @@ class Bot:
         self.last_skip_logged = {}
         self.last_wait = {}
         self.pending = {}     # ticker -> resting limit order
+        self.no_live = 0      # times this strategy waited because prices weren't live
         self.last_exit = {}   # ticker -> epoch of last sale (scalp cooldown)
         self.name = cfg.get("name", "main")
 
@@ -667,6 +668,9 @@ class Bot:
             return cfg["position_check_interval_seconds"]
 
         if secs_left > 0 and m.get("status", "open") in ("open", "active"):
+            if cfg.get("require_live_prices") and not m.get("_live"):
+                self.no_live += 1
+                return cfg["position_check_interval_seconds"]   # no live prices: don't act this tick
             q = quote(m)
             info = self.state.info(pos["ticker"]) if self.state else {}
             held = (now_utc() - parse_time(pos["entered_at"])).total_seconds()
@@ -773,13 +777,19 @@ class Bot:
                 self.say(f"SKIP {ticker}: never qualified before cutoff")
             return cfg["idle_interval_seconds"]
 
-        # Inside the entry window: check freshness and prices
+        # Inside the entry window: only ever decide on LIVE order-book prices
+        if cfg.get("require_live_prices") and not m.get("_live"):
+            self.no_live += 1
+            return cfg["check_interval_seconds"]
         q = quote(m)
         info = self.state.info(ticker) if self.state else {}
         side, reason, stake = sig.decide(cfg, q, info, pick_entry)
         if side:
             # re-fetch this market right before buying so the price is fresh
             fresh = self.data.market(ticker)
+            if cfg.get("require_live_prices") and not fresh.get("_live"):
+                self.no_live += 1
+                return cfg["check_interval_seconds"]
             q = quote(fresh)
             side2, reason, stake = sig.decide(cfg, q, info, pick_entry)
             if side2 != side:
@@ -824,6 +834,9 @@ class Bot:
     def check_limit(self, series, ticker, m, secs_left):
         """A resting limit order fills only if a seller comes down to our price."""
         cfg, o = self.cfg, self.pending[ticker]
+        if cfg.get("require_live_prices") and not m.get("_live"):
+            self.no_live += 1
+            return cfg["check_interval_seconds"]
         q = quote(m)
         ask = q.get(f"{o['side']}_ask")
         if ask is not None and ask <= o["limit"]:
@@ -972,11 +985,12 @@ class PriceRecorder:
         self.buf = []
 
 
-def write_health(recorder, started_at):
+def write_health(recorder, started_at, bots=()):
     """data/health.json: proof the run used live prices, for checking without the logs."""
     h = {"run_started": started_at, "run_ended": now_utc().isoformat(timespec="seconds")}
     if hasattr(recorder.data, "health"):
         h["kalshi"] = recorder.data.health()
+    h["strategy_waits_no_live_prices"] = sum(b.no_live for b in bots)
     feed = recorder.feed
     st = getattr(feed, "stream", None) if feed else None
     if st is not None:
@@ -1029,7 +1043,7 @@ def run_all(bots, minutes=None, recorder=None):
     finally:
         if recorder:
             recorder.flush()
-            write_health(recorder, started_at)
+            write_health(recorder, started_at, bots)
     compare(bots)
 
 

@@ -63,6 +63,8 @@ def load(prices_dir, series=None):
                 for r in csv.DictReader(f):
                     if series and r["series"] not in series:
                         continue
+                    if r.get("live") == "0":
+                        continue   # never backtest on the 15-second-old summary prices
                     ticks[r["ticker"]].append((
                         float(r["seconds_left"]),
                         {k: num(r[k]) for k in ("yes_bid", "yes_ask", "no_bid", "no_ask")},

@@ -58,6 +58,7 @@
   "tick_seconds": 0.5,
   "price_stream": true,
   "model_clamp": 0.02,
+  "require_live_prices": true,
   "strategies": [
     {
       "name": "baseline",
