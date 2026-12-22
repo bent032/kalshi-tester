@@ -23,7 +23,12 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 358
     steps:
+      # Always start from the newest saved balances on main, not the commit that
+      # existed when this run was queued (a queued run used to start from old files,
+      # then its save clashed with the run before it and its results were lost).
       - uses: actions/checkout@v4
+        with:
+          ref: main
 
       - uses: actions/setup-python@v5
         with:
