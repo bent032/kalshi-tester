@@ -586,6 +586,35 @@ class SpeedTests(unittest.TestCase):
         d.cache[("m", "X")] = (time.time() - 1.5, d._with_live_prices("X", d.summary["X"][1]))
         self.assertEqual(bot.quote(d.market("X"))["yes_bid"], 88)   # 1.5s-old live book beats the summary
 
+    def test_useless_batch_reply_falls_back(self):
+        class Inner:
+            calls = []
+
+            def orderbooks(s, tickers):             # what Kalshi likely did with "A,B": junk key
+                return {",".join(tickers): bot.parse_book({"orderbook_fp": {"yes_dollars": [], "no_dollars": []}})}
+
+            def orderbook(s, t):
+                s.calls.append(t)
+                return bot.parse_book({"orderbook_fp": {"yes_dollars": [["0.4100", "10.00"]],
+                                                        "no_dollars": [["0.5800", "10.00"]]}})
+        inner = Inner()
+        d = bot.CachedData(inner)
+        d._fetch_books(["A", "B"])
+        self.assertFalse(d.batch_books_ok)
+        self.assertEqual(sorted(inner.calls), ["A", "B"])
+        self.assertEqual(bot.book_quote(d.books["A"][1])["yes_bid"], 41.0)
+
+    def test_batch_request_uses_repeated_tickers(self):
+        k = bot.KalshiData(["https://example.com/trade-api/v2"])
+        k.use_urllib = False
+        seen = []
+        k._get_keepalive = lambda base, pq: seen.append(pq) or {"orderbooks": [
+            {"ticker": "A", "orderbook_fp": {"yes_dollars": [["0.4000", "1.00"]], "no_dollars": []}}]}
+        k.orderbooks(["A", "B"])
+        self.assertEqual(seen[0], "/markets/orderbooks?tickers=A&tickers=B")
+        k.markets_by_ticker(["A", "B"])
+        self.assertIn("tickers=A,B", seen[1])
+
     def test_books_fall_back_to_one_at_a_time(self):
         class Inner:
             calls = []

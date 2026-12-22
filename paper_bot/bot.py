@@ -130,16 +130,26 @@ class CachedData:
         now = time.time()
         if not tickers:
             return
+        missing = list(tickers)
         if self.batch_books_ok and hasattr(self.inner, "orderbooks"):
             try:
                 self.requests += 1
-                for t, b in self.inner.orderbooks(tickers).items():
+                got = self.inner.orderbooks(tickers)
+                good = {t: b for t, b in got.items() if t in tickers and (b["yes"] or b["no"])}
+                for t, b in good.items():
                     self.books[t] = (now, b)
-                return
+                missing = [t for t in tickers if t not in good]
+                if not good:
+                    raise ConnectionError(f"batch order books returned nothing usable for {tickers}")
             except ConnectionError as e:
                 if "429" in str(e):
                     raise
-                self.batch_books_ok = False   # not allowed without login: one at a time from now on
+                self.batch_books_ok = False   # one at a time from now on
+                self.note_error(f"batch order books not usable ({e}); switching to one request per market")
+                missing = list(tickers)
+            if not missing:
+                return
+        tickers = missing
         if hasattr(self.inner, "orderbook"):
             # all at the same time, so the slowest one sets the pace (not the sum of all)
             from concurrent.futures import ThreadPoolExecutor
@@ -154,8 +164,10 @@ class CachedData:
                     if "429" in str(e):
                         raise
                     self.stats["book_errors"] += 1
-                except Exception:
+                    self.note_error(f"order book {t}: {e}")
+                except Exception as e:
                     self.stats["book_errors"] += 1
+                    self.note_error(f"order book {t}: {e.__class__.__name__}: {e}")
 
     def refresh(self, series_list=None):
         """Call once per tick, before the strategies run."""
@@ -223,10 +235,18 @@ class CachedData:
             return hit[1]     # this tick's live prices: never swap them for the 15s-old summary
         return self._cached(("m", ticker), lambda: self.inner.market(ticker))
 
+    def note_error(self, msg):
+        self.last_error = msg
+        n = self.stats.get("errors_printed", 0)
+        if n < 20:            # print the first 20 problems so they show up in the log
+            say("DATA PROBLEM: " + msg)
+            self.stats["errors_printed"] = n + 1
+
     def health(self):
         st = dict(self.stats)
         st["live_share"] = round(st["live_reads"] / st["book_reads"], 3) if st["book_reads"] else None
         st["avg_book_age_s"] = round(st["book_ages"] / st["live_reads"], 2) if st["live_reads"] else None
+        st["last_error"] = getattr(self, "last_error", None)
         st["batch_order_books_allowed"] = self.batch_books_ok
         n, secs = getattr(self.inner, "req_count", 0), getattr(self.inner, "req_seconds", 0.0)
         st["kalshi_requests"] = n
@@ -301,7 +321,7 @@ class KalshiData:
             self.req_seconds += time.time() - started
 
     def _get_any(self, path, params=None):
-        query = ("?" + urllib.parse.urlencode(params, safe=",")) if params else ""
+        query = ("?" + urllib.parse.urlencode(params, doseq=True, safe=",")) if params else ""
         last_err = None
         for base in self.base_urls:
             try:
@@ -321,7 +341,8 @@ class KalshiData:
     def orderbooks(self, tickers):
         """Several order books in one request (GET /markets/orderbooks). Returns {ticker: book}.
         Raises if Kalshi doesn't allow it without a login; the caller then fetches one at a time."""
-        data = self._get("/markets/orderbooks", {"tickers": ",".join(tickers)})
+        # Kalshi wants this one as repeated parameters: ?tickers=A&tickers=B (not A,B)
+        data = self._get("/markets/orderbooks", {"tickers": list(tickers)})
         out = {}
         for item in data.get("orderbooks") or []:
             t = item.get("ticker") or item.get("market_ticker")
@@ -1011,7 +1032,18 @@ def run_all(bots, minutes=None, recorder=None):
         b.say(f"started | {b.cfg['description']} | balance ${b.acct.balance:.2f}")
     if recorder:
         say(f"recording prices every second to {os.path.relpath(recorder.path, HERE)}")
+    # GitHub's "Cancel" sends SIGTERM: turn it into a normal stop so data + health get saved
+    import signal
+
+    def _stop(signum, frame):
+        raise KeyboardInterrupt
+    try:
+        signal.signal(signal.SIGTERM, _stop)
+    except ValueError:
+        pass
     errors = 0
+    next_beat, last_reads, last_live = time.time() + 60, 0, 0
+    checked = False
     try:
         # keep going while any strategy can trade, or forever if we're recording prices
         while recorder or any(b.active() for b in bots):
@@ -1036,14 +1068,38 @@ def run_all(bots, minutes=None, recorder=None):
                 say(f"ERROR ({errors} in a row): {e} -- no trading, retrying in {wait}s")
                 for b in bots:
                     b.log.decision(action="ERROR", reason=str(e)[:200], balance=b.acct.balance)
+            data = recorder.data if recorder else None
+            if data is not None and hasattr(data, "health") and not checked and data.stats["ticks"] >= 3:
+                checked = True
+                h = data.health()
+                for t, (ts, book) in list(data.books.items())[:3]:
+                    q = book_quote(book)
+                    say(f"order book check {t}: yes bid {q['yes_bid']} / no bid {q['no_bid']}")
+                say(f"startup check: live prices {h['live_share']}, batch order books allowed: "
+                    f"{h['batch_order_books_allowed']}, last problem: {h['last_error']}")
+            if data is not None and hasattr(data, "health") and time.time() >= next_beat:
+                st = data.stats
+                reads, live = st["book_reads"] - last_reads, st["live_reads"] - last_live
+                last_reads, last_live = st["book_reads"], st["live_reads"]
+                stream = getattr(getattr(recorder.feed, "stream", None), "connected", None)
+                say(f"status: live prices {100*live/max(1,reads):.0f}% of checks in the last minute, "
+                    f"order-book errors so far {st['book_errors']}, "
+                    f"strategies waiting for live prices {sum(b.no_live for b in bots)}, "
+                    f"coin stream {'connected' if stream else 'NOT connected' if stream is False else 'off'}")
+                next_beat = time.time() + 60
             if deadline:
                 wait = min(wait, max(0, deadline - time.time()))
             # keep a steady pace: subtract the time this tick's work took
             time.sleep(max(0.02, wait - (time.time() - started)))
+    except KeyboardInterrupt:
+        say("Stopped (cancelled). Saving data and health report.")
     finally:
         if recorder:
             recorder.flush()
-            write_health(recorder, started_at, bots)
+            try:
+                write_health(recorder, started_at, bots)
+            except Exception as e:
+                say(f"could not write health report: {e}")
     compare(bots)
 
 
