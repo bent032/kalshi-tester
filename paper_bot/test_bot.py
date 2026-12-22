@@ -318,8 +318,8 @@ class SignalTests(unittest.TestCase):
         down = self.hist(100240, -2)       # falling $2/s, same last price
         now = up[-1][0]
         target = up[-1][1]
-        self.assertGreater(sig.model_prob_yes(up, target, now + 150, now),
-                           sig.model_prob_yes(down, target, now + 150, now))
+        self.assertGreater(sig.model_prob_yes(up, target, now + 150, now, momentum_weight=0.5),
+                           sig.model_prob_yes(down, target, now + 150, now, momentum_weight=0.5))
 
     def test_model_needs_data(self):
         import signals as sig
@@ -516,36 +516,70 @@ class LiveFlowTests(unittest.TestCase):
 
 
 class SpeedTests(unittest.TestCase):
-    def test_batched_refresh_one_request(self):
+    def test_live_book_prices_and_batching(self):
         class Inner:
             def __init__(s):
                 s.calls = []
                 close = (datetime.now(timezone.utc) + timedelta(minutes=5)).isoformat()
-                s.mk = {f"KX{c}15M": {"ticker": f"KX{c}15M-T", "close_time": close, "yes_ask": 50}
+                s.mk = {f"KX{c}15M": {"ticker": f"KX{c}15M-T", "close_time": close,
+                                      "yes_bid_dollars": "0.3000", "yes_ask_dollars": "0.3100"}   # stale summary
                         for c in ("BTC", "ETH", "SOL")}
 
             def open_markets(s, series):
-                s.calls.append(("open", series))
+                s.calls.append("open")
                 return [dict(s.mk[series])]
 
             def markets_by_ticker(s, tickers):
-                s.calls.append(("batch", tuple(tickers)))
-                return [dict(m, yes_ask=60) for m in s.mk.values() if m["ticker"] in tickers]
+                s.calls.append("summary")
+                return [dict(m) for m in s.mk.values() if m["ticker"] in tickers]
+
+            def orderbooks(s, tickers):
+                s.calls.append("books")
+                return {t: bot.parse_book({"orderbook": {"yes": [[88, 10]], "no": [[11, 10]]}}) for t in tickers}
 
             def market(s, t):
-                s.calls.append(("one", t))
+                s.calls.append("one")
                 return {}
         inner = Inner()
         d = bot.CachedData(inner, ttl=10)
         series = list(inner.mk)
         d.refresh(series)
-        self.assertEqual([c[0] for c in inner.calls], ["open", "open", "open", "batch"])
+        self.assertEqual(inner.calls, ["open", "open", "open", "books"])
         inner.calls.clear()
-        d.refresh(series)                                  # next tick: no discovery, one batch
-        self.assertEqual([c[0] for c in inner.calls], ["batch"])
-        self.assertEqual(d.open_markets("KXETH15M")[0]["yes_ask"], 60)   # fresh copy from the batch
-        self.assertEqual(d.market("KXSOL15M-T")["yes_ask"], 60)          # served from cache
-        self.assertNotIn("one", [c[0] for c in inner.calls])
+        d.refresh(series)                                  # next tick: only live order books
+        self.assertEqual(inner.calls, ["books"])
+        q = bot.quote(d.open_markets("KXETH15M")[0])       # live prices, not the stale 30c summary
+        self.assertEqual((q["yes_bid"], q["yes_ask"], q["no_bid"], q["no_ask"]), (88, 89, 11, 12))
+        self.assertEqual(bot.quote(d.market("KXSOL15M-T"))["yes_bid"], 88)
+        self.assertIs(d.orderbook("KXSOL15M-T"), d.books["KXSOL15M-T"][1])   # fills use the same snapshot
+        self.assertNotIn("one", inner.calls)
+        for k in list(d.summary):                          # 5s later: summaries refreshed in one request
+            d.summary[k] = (d.summary[k][0] - 6, d.summary[k][1])
+        inner.calls.clear()
+        d.refresh(series)
+        self.assertEqual(inner.calls, ["summary", "books"])
+
+    def test_books_fall_back_to_one_at_a_time(self):
+        class Inner:
+            calls = []
+
+            def orderbooks(s, t):
+                raise ConnectionError("Kalshi API unreachable: HTTP 401")
+
+            def orderbook(s, t):
+                s.calls.append(t)
+                return bot.parse_book({"orderbook": {"yes": [[50, 1]], "no": [[49, 1]]}})
+        inner = Inner()
+        d = bot.CachedData(inner)
+        d._fetch_books(["A", "B"])
+        self.assertFalse(d.batch_books_ok)
+        self.assertEqual(inner.calls, ["A", "B"])
+
+    def test_model_clamped(self):
+        import signals as sig
+        h = [(1000.0 + i, 100000 + (1 if i % 2 else -1)) for i in range(120)]
+        p = sig.model_prob_yes(h, 90000, h[-1][0] + 120, h[-1][0], clamp=0.02)
+        self.assertEqual(p, 0.98)
 
     def test_stream_message_and_feed(self):
         import signals as sig

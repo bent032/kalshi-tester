@@ -39,11 +39,11 @@ Each version has its own $1,000 paper balance and its own folder in `data/`. The
 | `underdog_tp50c`, `underdog_tp80c` | underdog, but sells when the price reaches 50c or 80c |
 | `underdog_small` | underdog with only 3% per trade |
 
-To add or change a version, edit the `strategies` list at the bottom of `config.json`. Results from earlier rule sets are in `data/run1_archive/` and `data/run2_archive/`.
+To add or change a version, edit the `strategies` list at the bottom of `config.json`. Results from earlier rule sets are in `data/run1_archive/`, `data/run2_archive/` and `data/run3_archive_stale_prices/` (run 3 used 15-second-old prices, so don't trust it).
 
 ## The coin-price model
 
-Kalshi decides each market by comparing the coin's average price over the final minute with the target price (`floor_strike`). Every second, the bot reads the live price from Coinbase (with Kraken as backup). The model looks at three things: where the price is now, how much it has been jumping around, and which way it moved over the last minute. From those it works out the odds that the final-minute average ends above the target. `momentum_weight` in `config.json` sets how much the last minute's direction counts (0 = ignore it, 1 = trust it fully).
+Kalshi decides each market by comparing the coin's average price over the final minute with the target price (`floor_strike`). Every second, the bot reads the live price from Coinbase (with Kraken as backup). The model looks at three things: where the price is now, how much it has been jumping around, and which way it moved over the last minute. From those it works out the odds that the final-minute average ends above the target. `momentum_weight` sets how much the last minute's direction counts. It's **0 (off)**, because on real results momentum made the model less accurate. `model_clamp` (0.02) keeps the odds between 2% and 98%, because a model that says 0% and is wrong loses the whole bet. On Dec 21 data, the tuned model was about as accurate as Kalshi's own prices: no edge yet.
 
 How `smart_size` decides how much to bet. Confidence is the model's odds, or the price if the model has no data:
 
@@ -54,11 +54,15 @@ How `smart_size` decides how much to bet. Confidence is the model's odds, or the
 | 88-92% | 8% | 8% |
 | under 88% | 7.5% | 7.5% |
 
+## Where prices come from (important)
+
+Kalshi's market summary (`GET /markets`) only refreshes its prices about every **15 seconds**. The **order book** is live. So every tick, the bot reads each open market's order book, takes the best prices from it, and makes every decision and fill from that same snapshot. The market summary is only used for the close time, target and result, and is re-read every 5 seconds. Recorded price files have a `live` column (1 = order-book prices).
+
 ## Speed
 
-- **4 checks a second** (`tick_seconds: 0.25`), down from 1.
+- **2 checks a second** (`tick_seconds: 0.5`). Each check reads up to 3 live order books, so this stays well inside Kalshi's limits.
 - **Live coin prices**: a Coinbase websocket stream (public, no login) pushes every trade within milliseconds. If the stream drops, the bot falls back to asking once a second, and it reconnects by itself.
-- **One Kalshi request per check**: the current market for all 3 coins, plus anything being held or settled, comes back in a single `GET /markets?tickers=...` request. Finding the next market only happens every 30 seconds or when a market closes.
+- **Few Kalshi requests**: live order books for the current markets (in one request if Kalshi allows it without a login, otherwise one per coin). Summaries come back in a single `GET /markets?tickers=...` request every 5 seconds. Finding the next market only happens every 30 seconds or when a market closes.
 - **Keep-alive connections**: one HTTPS connection stays open, instead of a new one every request (that saves about 0.1-0.3s each time).
 
 Limits that are still there: Kalshi's own live websocket needs an API key (that means a Kalshi account, 18+), so Kalshi prices still come from asking several times a second. GitHub's servers are also not next to Kalshi's. Professional bots react in milliseconds; this reacts in about a quarter-second.
@@ -115,7 +119,7 @@ Go to **Actions → Kalshi paper bot → Run workflow**. Each run lasts about 5.
 | `max_entry_price_cents` | 95 | Skip if it's above this (too little upside) |
 | `stop_loss_cents` | 70 | Sell if your side's bid drops below 70c (0 = no stop) |
 | `stake_fraction` | 0.10 | Each trade uses 10% of the paper balance |
-| `tick_seconds` | 0.25 | How often everything runs (4x a second) |
+| `tick_seconds` | 0.5 | How often everything runs (2x a second) |
 | `price_stream` | true | Use the live Coinbase stream for coin prices |
 | `realistic_fills` | true | Fill paper trades from the real order book |
 | `max_trades_per_market` | 1 | Scalping versions allow 5 |

@@ -197,12 +197,15 @@ def in_skip_window(close_dt, windows):
     return any(a <= hhmm <= b for a, b in windows)
 
 
-def model_prob_yes(hist, target, close_epoch, now_epoch, momentum_weight=0.5):
+def model_prob_yes(hist, target, close_epoch, now_epoch, momentum_weight=0.0, clamp=0.0):
     """Probability the last-minute average finishes >= target.
 
     hist: [(epoch, price), ...] oldest first, about 1 per second.
     momentum_weight: how much to trust the last minute's direction
                      (0 = ignore it, 1 = assume it continues at full speed).
+                     Tested on real results: momentum made the model WORSE, so it's 0.
+    clamp: never say less than this or more than 1 - this (0.02 = 2%..98%), because
+           a model that says 0% and is wrong loses the whole bet.
     """
     pts = [(t, p) for t, p in hist if now_epoch - t <= 300]
     if len(pts) < 30 or not target:
@@ -230,8 +233,10 @@ def model_prob_yes(hist, target, close_epoch, now_epoch, momentum_weight=0.5):
         mean = (elapsed * seen_mean + tau * future_mean) / 60
         var = (tau / 60) ** 2 * sigma ** 2 * tau / 3
     if var <= 0:
-        return 1.0 if mean >= target else 0.0
-    return norm_cdf((mean - target) / math.sqrt(var))
+        p = 1.0 if mean >= target else 0.0
+    else:
+        p = norm_cdf((mean - target) / math.sqrt(var))
+    return min(1 - clamp, max(clamp, p))
 
 
 # ----------------------------------------------------------------------------

@@ -70,20 +70,37 @@ def build_strategies(base):
     return out
 
 
+def book_quote(book):
+    """Best prices from an order book: {yes_bid, yes_ask, no_bid, no_ask} in cents."""
+    yb = book["yes"][0][0] if book["yes"] else None
+    nb = book["no"][0][0] if book["no"] else None
+    return {"yes_bid": yb, "no_bid": nb,
+            "yes_ask": None if nb is None else round(100 - nb, 2),
+            "no_ask": None if yb is None else round(100 - yb, 2)}
+
+
 class CachedData:
     """Shares Kalshi data between all strategies and keeps requests to a minimum.
 
-    Each tick, refresh() fetches EVERY market the bot cares about (the current
-    market of each coin + anything a strategy holds or is settling) in ONE
-    request, using GET /markets?tickers=a,b,c. Finding which market is the
-    current one (the slower 'open markets' call) only happens every 30 seconds
-    or when a market closes."""
-    def __init__(self, inner, ttl=0.9, discover_every=30):
-        self.inner, self.ttl, self.discover_every = inner, ttl, discover_every
-        self.cache = {}        # key -> (fetched_at, value)
+    IMPORTANT: Kalshi's market summary (GET /markets) only refreshes its prices about
+    every 15 seconds. The ORDER BOOK is live. So each tick:
+      - prices come from the live order book of every market the bot cares about
+        (the current market of each coin + anything held), and every strategy decides
+        AND fills from that same snapshot;
+      - the market summary (close time, target, result) is re-read every 5 seconds,
+        in one batched request.
+    Finding which market is current happens every 30 seconds or when a market closes."""
+    def __init__(self, inner, ttl=0.9, discover_every=30, summary_every=5, book_ttl=1.0):
+        self.inner, self.ttl = inner, ttl
+        self.discover_every, self.summary_every, self.book_ttl = discover_every, summary_every, book_ttl
+        self.cache = {}        # ("m", ticker) -> (fetched_at, market dict with live prices)
+        self.summary = {}      # ticker -> (fetched_at, market summary from GET /markets)
+        self.books = {}        # ticker -> (fetched_at, order book)
         self.current = {}      # series -> (discovered_at, [open markets])
         self.wanted = {}       # ticker -> last time someone asked for it
         self.series = []
+        self.batch_books_ok = True
+        self.requests = 0
 
     def _cached(self, key, fn):
         hit = self.cache.get(key)
@@ -93,9 +110,38 @@ class CachedData:
         self.cache[key] = (time.time(), val)
         return val
 
+    def _with_live_prices(self, ticker, m):
+        hit = self.books.get(ticker)
+        if not hit or time.time() - hit[0] > self.book_ttl:
+            return m
+        m = {k: v for k, v in m.items() if not k.endswith(("_bid_dollars", "_ask_dollars"))}
+        m.update(book_quote(hit[1]))
+        m["_live"] = True
+        return m
+
+    def _fetch_books(self, tickers):
+        now = time.time()
+        if not tickers:
+            return
+        if self.batch_books_ok and hasattr(self.inner, "orderbooks"):
+            try:
+                self.requests += 1
+                for t, b in self.inner.orderbooks(tickers).items():
+                    self.books[t] = (now, b)
+                return
+            except ConnectionError as e:
+                if "429" in str(e):
+                    raise
+                self.batch_books_ok = False   # not allowed without login: one at a time from now on
+        if hasattr(self.inner, "orderbook"):
+            for t in tickers:
+                self.requests += 1
+                self.books[t] = (time.time(), self.inner.orderbook(t))
+
     def refresh(self, series_list=None):
         """Call once per tick, before the strategies run."""
         now = time.time()
+        live = []   # markets that are open right now: these get live order-book prices
         for series in series_list or self.series:
             disc = self.current.get(series)
             soonest = None
@@ -105,20 +151,42 @@ class CachedData:
                 soonest = min(closes) if closes else None
             if (not disc or now - disc[0] > self.discover_every
                     or (soonest and soonest.timestamp() < now)):
+                self.requests += 1
                 markets = self.inner.open_markets(series)
                 self.current[series] = (now, markets)
-            for m in self.current[series][1]:
-                self.wanted.setdefault(m["ticker"], now)
-        # one request for everything we care about right now
+                for m in markets:
+                    self.summary[m["ticker"]] = (now, m)
+            open_now = [m for m in self.current[series][1]
+                        if (parse_time(m.get("close_time")) or now_utc()).timestamp() > now]
+            if open_now:
+                cur = min(open_now, key=lambda m: m.get("close_time") or "")
+                live.append(cur["ticker"])
+                self.wanted.setdefault(cur["ticker"], now)
         self.wanted = {t: ts for t, ts in self.wanted.items() if now - ts < 120}
-        tickers = sorted(self.wanted)
+
+        # market summaries (close time, target, result): every few seconds, one request
+        stale = [t for t in sorted(self.wanted)
+                 if now - self.summary.get(t, (0, None))[0] >= self.summary_every]
         batch = getattr(self.inner, "markets_by_ticker", None)
-        if tickers and batch:
+        if stale and batch:
             try:
-                for m in batch(tickers):
-                    self.cache[("m", m["ticker"])] = (now, m)
-            except ConnectionError:
-                pass   # fall back to one-at-a-time fetches below
+                self.requests += 1
+                for m in batch(stale):
+                    self.summary[m["ticker"]] = (now, m)
+            except ConnectionError as e:
+                if "429" in str(e):
+                    raise
+
+        # live prices: order books for open markets anyone cares about
+        for t in self.wanted:
+            sm = self.summary.get(t, (0, {}))[1]
+            ct = parse_time(sm.get("close_time")) if sm else None
+            if t not in live and ct and ct.timestamp() > now:
+                live.append(t)
+        self._fetch_books(live)
+        for t in set(live) | set(self.wanted):
+            if t in self.summary:
+                self.cache[("m", t)] = (now, self._with_live_prices(t, self.summary[t][1]))
 
     def open_markets(self, series):
         if series not in self.series:
@@ -126,7 +194,6 @@ class CachedData:
         disc = self.current.get(series)
         if not disc:
             return self._cached(("open", series), lambda: self.inner.open_markets(series))
-        # freshest copy of each open market from this tick's batch
         return [self.cache.get(("m", m["ticker"]), (0, m))[1] for m in disc[1]]
 
     def market(self, ticker):
@@ -134,7 +201,11 @@ class CachedData:
         return self._cached(("m", ticker), lambda: self.inner.market(ticker))
 
     def orderbook(self, ticker):
-        return self.inner.orderbook(ticker)   # only fetched when trading: never cached
+        """The same order book the decision was made from (if fresh), so fills match decisions."""
+        hit = self.books.get(ticker)
+        if hit and time.time() - hit[0] <= self.book_ttl:
+            return hit[1]
+        return self.inner.orderbook(ticker)
 
 
 def now_utc():
@@ -200,6 +271,19 @@ class KalshiData:
                 last_err = e
                 continue
         raise ConnectionError(f"Kalshi API unreachable: {last_err}")
+
+    def orderbooks(self, tickers):
+        """Several order books in one request (GET /markets/orderbooks). Returns {ticker: book}.
+        Raises if Kalshi doesn't allow it without a login; the caller then fetches one at a time."""
+        data = self._get("/markets/orderbooks", {"tickers": ",".join(tickers)})
+        out = {}
+        for item in data.get("orderbooks") or []:
+            t = item.get("ticker") or item.get("market_ticker")
+            if t:
+                out[t] = parse_book(item)
+        if not out:
+            raise ConnectionError("no order books in batch response")
+        return out
 
     def markets_by_ticker(self, tickers):
         """Up to 100 markets in one request."""
@@ -729,12 +813,13 @@ class PriceRecorder:
       data/prices/prices_<run start>.csv.gz   one row per market per second
       data/prices/results.csv                 ticker, close time, YES/NO result"""
     COLS = ["time", "series", "ticker", "close_time", "seconds_left",
-            "yes_bid", "yes_ask", "no_bid", "no_ask", "spot", "target", "model_p"]
+            "yes_bid", "yes_ask", "no_bid", "no_ask", "spot", "target", "model_p", "live"]
 
     def __init__(self, base, data, feed=None):
         self.series, self.data = base["series"], data
         self.feed = feed
-        self.momentum_weight = base.get("momentum_weight", 0.5)
+        self.momentum_weight = base.get("momentum_weight", 0.0)
+        self.model_clamp = base.get("model_clamp", 0.02)
         self.tick_seconds = base.get("tick_seconds", 1)
         self.last_row = {}   # ticker -> epoch of last saved row
         self.live = {}   # ticker -> {"model_p", "mids": deque[(epoch, yes mid)], "jump_z", ...}
@@ -771,7 +856,8 @@ class PriceRecorder:
                         target = sig.target_price(m)
                         if spot is not None:
                             p = sig.model_prob_yes(self.feed.history(coin), target,
-                                                   close.timestamp(), ep, self.momentum_weight)
+                                                   close.timestamp(), ep, self.momentum_weight,
+                                                   self.model_clamp)
                     st = self.live.setdefault(m["ticker"], {"mids": deque(maxlen=300)})
                     yb, ya = q.get("yes_bid"), q.get("yes_ask")
                     mid = (yb + ya) / 2 if yb is not None and ya is not None else (ya or yb)
@@ -789,7 +875,8 @@ class PriceRecorder:
                                      m["close_time"], round(secs, 1), q["yes_bid"],
                                      q["yes_ask"], q["no_bid"], q["no_ask"],
                                      None if spot is None else round(spot, 2), target,
-                                     None if p is None else round(p, 4)])
+                                     None if p is None else round(p, 4),
+                                     1 if m.get("_live") else 0])
                     if m["ticker"] not in self.done:
                         self.pending[m["ticker"]] = (series, m["close_time"], close)
         # look up results of markets that have closed
@@ -954,7 +1041,8 @@ def main():
                     os.remove(p)
         print("All paper accounts reset.")
         return
-    data = CachedData(KalshiData(base["api_base_urls"]), ttl=0.2)
+    data = CachedData(KalshiData(base["api_base_urls"]), ttl=0.2,
+                      book_ttl=max(1.0, 2 * base.get("tick_seconds", 0.5)))
     stream = None
     if base.get("price_stream", True):
         stream = sig.CoinbaseStream([sig.coin_for(x) for x in base["series"]])
