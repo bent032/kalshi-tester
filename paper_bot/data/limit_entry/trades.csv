@@ -1,0 +1,2 @@
+series,ticker,side,contracts,entry_cents,cost,entry_fee,entered_at,exit_how,exit_cents,exit_fee,exited_at,pnl,balance_after,ideal_entry,ideal_exit,pnl_simple
+KXBTC15M,KXBTC15M-26DEC220015-15,yes,126,79.0,99.54,0.37,2026-12-22T05:13:34.315133+00:00,stop_loss,69.0,1.89,2026-12-22T05:13:34.805406+00:00,-14.86,985.14,79.0,69.0,-14.86
