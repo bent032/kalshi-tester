@@ -672,6 +672,87 @@ class SpeedTests(unittest.TestCase):
             shutil.rmtree(tmp)
 
 
+class ReactionTests(unittest.TestCase):
+    def test_new_market_joined_quickly(self):
+        """The next market often isn't listed the moment the old one closes: keep looking every second."""
+        class Inner:
+            listed = False
+            calls = 0
+
+            def open_markets(s, series):
+                s.calls += 1
+                close = (datetime.now(timezone.utc) + timedelta(minutes=14)).isoformat()
+                return [{"ticker": "NEW", "close_time": close}] if s.listed else []
+
+            def orderbook(s, t):
+                return bot.parse_book({"orderbook": {"yes": [[50, 1]], "no": [[49, 1]]}})
+        inner = Inner()
+        d = bot.CachedData(inner)
+        d.refresh(["KXBTC15M"])
+        inner.listed = True
+        d.refresh(["KXBTC15M"])                             # under a second later: no need to ask again
+        self.assertEqual(inner.calls, 1)
+        d.current["KXBTC15M"] = (time.time() - 1.1, [])
+        d.refresh(["KXBTC15M"])
+        self.assertTrue(d.open_markets("KXBTC15M")[0]["_live"])
+
+    def test_slow_lookup_does_not_block_prices(self):
+        import threading
+        release = threading.Event()
+
+        class Inner:
+            def open_markets(s, series):
+                release.wait(5)
+                close = (datetime.now(timezone.utc) + timedelta(minutes=5)).isoformat()
+                return [{"ticker": "T", "close_time": close}]
+
+            def orderbook(s, t):
+                return bot.parse_book({"orderbook": {"yes": [[50, 1]], "no": [[49, 1]]}})
+        d = bot.CachedData(Inner(), background=True)
+        t0 = time.time()
+        d.refresh(["KXBTC15M"])
+        self.assertLess(time.time() - t0, 1)
+        self.assertEqual(d.open_markets("KXBTC15M"), [])
+        release.set()
+        d.jobs["markets KXBTC15M"].result(timeout=5)
+        d.refresh(["KXBTC15M"])
+        self.assertTrue(d.open_markets("KXBTC15M")[0]["_live"])
+
+    def test_batch_books_retried_after_a_minute(self):
+        class Inner:
+            def orderbooks(s, ts):
+                return {t: bot.parse_book({"orderbook": {"yes": [[50, 1]], "no": [[49, 1]]}}) for t in ts}
+        d = bot.CachedData(Inner())
+        d.batch_books_ok, d.batch_retry_at = False, time.time() - 1
+        d._fetch_books(["A"])
+        self.assertTrue(d.batch_books_ok)
+        self.assertIn("A", d.books)
+
+    def test_coin_jump_wakes_the_bot(self):
+        import signals as sig
+        st = sig.CoinbaseStream(["BTC"], start=False)
+
+        def price(p):
+            st.handle(json.dumps({"type": "ticker", "product_id": "BTC-USD", "price": str(p)}))
+        price(100000)
+        st.mark()
+        price(100005)
+        self.assertFalse(st.wait_for_jump(0))               # normal wiggle
+        price(100030)
+        self.assertTrue(st.wait_for_jump(0))                # sharp move: check now
+        st.mark()
+        self.assertFalse(st.wait_for_jump(0))
+
+    def test_faster_checks_keep_the_models_sampling(self):
+        import signals as sig
+        feed = sig.SpotFeed()
+        for k in range(41):                                 # 4 checks a second for 10 seconds
+            feed._add("BTC", 1000 + k * 0.25, 100 + k)
+        h = feed.history("BTC")
+        self.assertLessEqual(len(h), 22)                    # still about 2 points a second
+        self.assertEqual(h[-1], (1010.0, 140))              # newest price always there
+
+
 class RequireLiveTests(unittest.TestCase):
     def test_no_trades_or_exits_on_stale_prices(self):
         tmp = tempfile.mkdtemp()

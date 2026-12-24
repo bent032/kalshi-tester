@@ -55,7 +55,7 @@
   "limit_improve_cents": 0,
   "limit_timeout_seconds": 15,
   "maker_fee_rate": 0.0175,
-  "tick_seconds": 0.5,
+  "tick_seconds": 0.25,
   "price_stream": true,
   "model_clamp": 0.02,
   "require_live_prices": true,

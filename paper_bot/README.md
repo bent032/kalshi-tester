@@ -65,12 +65,15 @@ Kalshi's market summary (`GET /markets`) only refreshes its prices about every *
 
 ## Speed
 
-- **2 checks a second** (`tick_seconds: 0.5`). Each check reads up to 3 live order books, so this stays well inside Kalshi's limits.
+- **4 checks a second** (`tick_seconds: 0.25`), and never more than one every 0.15s. If Kalshi says "too many requests", the bot slows down by itself.
+- **Checks early when a coin jumps**: a move of 0.02% on Coinbase since the last check starts the next check right away instead of waiting for the timer.
+- **Slow lookups run in the background** (which markets exist, close times, results), so they never hold up live prices.
+- **One failed request costs about 0.25s**, not 5s. Longer outages back off to one try every 30s.
 - **Live coin prices**: a Coinbase websocket stream (public, no login) pushes every trade within milliseconds. If the stream drops, the bot falls back to asking once a second, and it reconnects by itself.
-- **Few Kalshi requests**: live order books for the current markets (in one request if Kalshi allows it without a login, otherwise one per coin). Summaries come back in a single `GET /markets?tickers=...` request every 5 seconds. Finding the next market only happens every 30 seconds or when a market closes.
+- **Few Kalshi requests**: live order books for the current markets (in one request if Kalshi allows it without a login, otherwise one per coin). Summaries come back in a single `GET /markets?tickers=...` request every 5 seconds. Finding the next market happens when one closes, then every second until the next one is listed.
 - **Keep-alive connections**: one HTTPS connection stays open, instead of a new one every request (that saves about 0.1-0.3s each time).
 
-Limits that are still there: Kalshi's own live websocket needs an API key (that means a Kalshi account, 18+), so Kalshi prices still come from asking several times a second. GitHub's servers are also not next to Kalshi's. Professional bots react in milliseconds; this reacts in about a quarter-second.
+Limits that are still there: Kalshi's own live websocket needs an API key (that means a Kalshi account, 18+), so Kalshi prices still come from asking several times a second. GitHub's servers are also not next to Kalshi's. Professional bots react in milliseconds; this reacts in about a quarter-second. Every run writes its real reaction times to `data/health.json` under `reaction`.
 
 ## Two scores for every trade
 
@@ -124,7 +127,7 @@ Go to **Actions → Kalshi paper bot → Run workflow**. Each run lasts about 5.
 | `max_entry_price_cents` | 95 | Skip if it's above this (too little upside) |
 | `stop_loss_cents` | 70 | Sell if your side's bid drops below 70c (0 = no stop) |
 | `stake_fraction` | 0.10 | Each trade uses 10% of the paper balance |
-| `tick_seconds` | 0.5 | How often everything runs (2x a second) |
+| `tick_seconds` | 0.25 | How often everything runs (4x a second) |
 | `price_stream` | true | Use the live Coinbase stream for coin prices |
 | `realistic_fills` | true | Fill paper trades from the real order book |
 | `max_trades_per_market` | 1 | Scalping versions allow 5 |

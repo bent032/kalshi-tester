@@ -52,6 +52,7 @@ class CoinbaseStream:
     Runs in the background and reconnects by itself. Needs `pip install websocket-client`;
     without it (or if the stream drops) the bot falls back to asking once a second."""
     URL = "wss://ws-feed.exchange.coinbase.com"
+    JUMP = 0.0002      # 0.02% since the last check (about $20 on a $100k Bitcoin)
 
     def __init__(self, coins, start=True):
         self.coins = sorted(set(coins))
@@ -59,15 +60,30 @@ class CoinbaseStream:
         self.connected = False
         self.messages = 0
         self.connects = 0
+        import threading
+        self.jumped = threading.Event()   # set when a coin moves sharply since the last check
+        self.marks = {}                   # coin -> price at the last check
         if start:
-            import threading
             threading.Thread(target=self._run, daemon=True).start()
 
     def handle(self, raw):
         d = json.loads(raw)
         if d.get("type") == "ticker" and d.get("price"):
-            self.prices[d["product_id"].split("-")[0]] = (time.time(), float(d["price"]))
+            coin, price = d["product_id"].split("-")[0], float(d["price"])
+            self.prices[coin] = (time.time(), price)
             self.messages += 1
+            ref = self.marks.get(coin)
+            if ref and abs(price / ref - 1) >= self.JUMP:
+                self.jumped.set()
+
+    def mark(self):
+        """Call at the start of every check: jumps are measured from here."""
+        self.jumped.clear()
+        self.marks = {c: p for c, (_, p) in list(self.prices.items())}
+
+    def wait_for_jump(self, secs):
+        """Sleep up to `secs`, but return True immediately if a coin jumps."""
+        return self.jumped.wait(secs)
 
     def _run(self):
         try:
@@ -109,12 +125,22 @@ class SpotFeed:
         self.last = {}       # coin -> (fetched_at, price)
         self.errors = 0
 
+    # The model's idea of "a typical move" depends on how far apart its samples are, so history
+    # stays at 2 points a second however fast the bot checks. The newest price is always included.
+    HIST_GAP = 0.5
+
+    def _add(self, coin, t, p):
+        h = self.hist.setdefault(coin, deque(maxlen=2400))
+        if len(h) >= 2 and h[-1][0] - h[-2][0] < self.HIST_GAP - 0.02:
+            h[-1] = (t, p)
+        else:
+            h.append((t, p))
+
     def get(self, coin, now_epoch):
         if self.stream:
             p = self.stream.latest(coin)
             if p is not None:
-                h = self.hist.setdefault(coin, deque(maxlen=2400))
-                h.append((now_epoch, p))
+                self._add(coin, now_epoch, p)
                 return p
         hit = self.last.get(coin)
         if hit and time.time() - hit[0] < self.ttl:
@@ -130,8 +156,7 @@ class SpotFeed:
             self.errors += 1
             return None
         self.last[coin] = (time.time(), price)
-        h = self.hist.setdefault(coin, deque(maxlen=2400))
-        h.append((now_epoch, price))
+        self._add(coin, now_epoch, price)
         return price
 
     def history(self, coin):

@@ -90,7 +90,7 @@ class CachedData:
       - the market summary (close time, target, result) is re-read every 5 seconds,
         in one batched request.
     Finding which market is current happens every 30 seconds or when a market closes."""
-    def __init__(self, inner, ttl=3.0, discover_every=30, summary_every=5, book_ttl=3.0):
+    def __init__(self, inner, ttl=3.0, discover_every=30, summary_every=5, book_ttl=3.0, background=False):
         self.inner, self.ttl = inner, ttl
         self.discover_every, self.summary_every, self.book_ttl = discover_every, summary_every, book_ttl
         self.cache = {}        # ("m", ticker) -> (fetched_at, market dict with live prices)
@@ -102,6 +102,10 @@ class CachedData:
         self.batch_books_ok = True
         self.requests = 0
         self.pool = None
+        self.background = background   # True: slow lookups never hold up the live prices
+        self.jobs = {}         # name -> running background lookup
+        self.job_started = {}  # name -> when it was last started
+        self.batch_retry_at = 0
         self.stats = {"ticks": 0, "book_ages": 0.0, "book_reads": 0, "live_reads": 0, "book_errors": 0}
 
     def _cached(self, key, fn):
@@ -131,6 +135,8 @@ class CachedData:
         if not tickers:
             return
         missing = list(tickers)
+        if not self.batch_books_ok and self.batch_retry_at and now >= self.batch_retry_at:
+            self.batch_books_ok = True        # one hiccup shouldn't leave the whole run on the slow path
         if self.batch_books_ok and hasattr(self.inner, "orderbooks"):
             try:
                 self.requests += 1
@@ -144,7 +150,8 @@ class CachedData:
             except ConnectionError as e:
                 if "429" in str(e):
                     raise
-                self.batch_books_ok = False   # one at a time from now on
+                self.batch_books_ok = False   # one at a time for the next minute
+                self.batch_retry_at = now + 60
                 self.note_error(f"batch order books not usable ({e}); switching to one request per market")
                 missing = list(tickers)
             if not missing:
@@ -159,7 +166,7 @@ class CachedData:
             for t, f in futs.items():
                 self.requests += 1
                 try:
-                    self.books[t] = (time.time(), f.result(timeout=10))
+                    self.books[t] = (time.time(), f.result(timeout=5))
                 except ConnectionError as e:
                     if "429" in str(e):
                         raise
@@ -169,6 +176,45 @@ class CachedData:
                     self.stats["book_errors"] += 1
                     self.note_error(f"order book {t}: {e.__class__.__name__}: {e}")
 
+    def _lookup(self, name, fn, apply, retry=1.0):
+        """Run a slow lookup (which markets exist, market summaries). In background mode it runs
+        on its own thread and its answer is picked up on a later tick, so prices keep flowing."""
+        if not self.background:
+            self.requests += 1
+            apply(fn())
+            return
+        job = self.jobs.get(name)
+        if job:
+            if not job.done():
+                return
+            del self.jobs[name]
+            try:
+                apply(job.result())
+            except ConnectionError as e:
+                if "429" in str(e):
+                    raise
+                self.note_error(f"{name}: {e}")
+            return
+        if time.time() - self.job_started.get(name, 0) < retry:
+            return
+        from concurrent.futures import ThreadPoolExecutor
+        if getattr(self, "job_pool", None) is None:
+            self.job_pool = ThreadPoolExecutor(max_workers=4)
+        self.requests += 1
+        self.job_started[name] = time.time()
+        self.jobs[name] = self.job_pool.submit(fn)
+
+    def _set_markets(self, series, markets):
+        now = time.time()
+        self.current[series] = (now, markets)
+        for m in markets:
+            self.summary[m["ticker"]] = (now, m)
+
+    def _set_summaries(self, markets):
+        now = time.time()
+        for m in markets:
+            self.summary[m["ticker"]] = (now, m)
+
     def refresh(self, series_list=None):
         """Call once per tick, before the strategies run."""
         now = time.time()
@@ -176,19 +222,18 @@ class CachedData:
         live = []   # markets that are open right now: these get live order-book prices
         for series in series_list or self.series:
             disc = self.current.get(series)
-            soonest = None
-            if disc:
-                closes = [parse_time(m.get("close_time")) for m in disc[1]]
-                closes = [c for c in closes if c]
-                soonest = min(closes) if closes else None
+            closes = [parse_time(m.get("close_time")) for m in disc[1]] if disc else []
+            closes = [c.timestamp() for c in closes if c]
+            # Look again right away when a market closed, and every second while the next one
+            # isn't listed yet (this used to wait up to 30s, so new markets were joined late).
+            none_open = not any(c > now for c in closes)
             if (not disc or now - disc[0] > self.discover_every
-                    or (soonest and soonest.timestamp() < now)):
-                self.requests += 1
-                markets = self.inner.open_markets(series)
-                self.current[series] = (now, markets)
-                for m in markets:
-                    self.summary[m["ticker"]] = (now, m)
-            open_now = [m for m in self.current[series][1]
+                    or (closes and min(closes) < now)
+                    or (none_open and now - disc[0] >= 1)
+                    or f"markets {series}" in self.jobs):
+                self._lookup(f"markets {series}", lambda s=series: self.inner.open_markets(s),
+                             lambda got, s=series: self._set_markets(s, got))
+            open_now = [m for m in self.current.get(series, (0, []))[1]
                         if (parse_time(m.get("close_time")) or now_utc()).timestamp() > now]
             if open_now:
                 cur = min(open_now, key=lambda m: m.get("close_time") or "")
@@ -200,11 +245,9 @@ class CachedData:
         stale = [t for t in sorted(self.wanted)
                  if now - self.summary.get(t, (0, None))[0] >= self.summary_every]
         batch = getattr(self.inner, "markets_by_ticker", None)
-        if stale and batch:
+        if batch and (stale or "summaries" in self.jobs):
             try:
-                self.requests += 1
-                for m in batch(stale):
-                    self.summary[m["ticker"]] = (now, m)
+                self._lookup("summaries", lambda: batch(stale), self._set_summaries)
             except ConnectionError as e:
                 if "429" in str(e):
                     raise
@@ -224,6 +267,8 @@ class CachedData:
         if series not in self.series:
             self.series.append(series)
         disc = self.current.get(series)
+        if not disc and self.background:
+            return []             # still being looked up; next tick has it
         if not disc:
             return self._cached(("open", series), lambda: self.inner.open_markets(series))
         return [self.cache.get(("m", m["ticker"]), (0, m))[1] for m in disc[1]]
@@ -279,7 +324,7 @@ def parse_time(s):
 class KalshiData:
     """Kalshi's public REST API. Keeps one HTTPS connection open per server
     (keep-alive) instead of reconnecting every request, which saves ~100-300ms."""
-    def __init__(self, base_urls, timeout=10):
+    def __init__(self, base_urls, timeout=2.5):
         self.base_urls = list(base_urls)
         self.timeout = timeout
         self.conns = {}          # (thread, host) -> connection (one per thread: they can't be shared)
@@ -938,7 +983,7 @@ class PriceRecorder:
                             p = sig.model_prob_yes(self.feed.history(coin), target,
                                                    close.timestamp(), ep, self.momentum_weight,
                                                    self.model_clamp)
-                    st = self.live.setdefault(m["ticker"], {"mids": deque(maxlen=300)})
+                    st = self.live.setdefault(m["ticker"], {"mids": deque(maxlen=1200)})
                     yb, ya = q.get("yes_bid"), q.get("yes_ask")
                     mid = (yb + ya) / 2 if yb is not None and ya is not None else (ya or yb)
                     st["mids"].append((ep, mid))
@@ -1011,6 +1056,8 @@ def write_health(recorder, started_at, bots=()):
     h = {"run_started": started_at, "run_ended": now_utc().isoformat(timespec="seconds")}
     if hasattr(recorder.data, "health"):
         h["kalshi"] = recorder.data.health()
+    if getattr(recorder, "pace", None):
+        h["reaction"] = recorder.pace.summary()
     h["strategy_waits_no_live_prices"] = sum(b.no_live for b in bots)
     feed = recorder.feed
     st = getattr(feed, "stream", None) if feed else None
@@ -1023,6 +1070,32 @@ def write_health(recorder, started_at, bots=()):
     with open(path, "w") as f:
         json.dump(h, f, indent=2)
     say("health: " + json.dumps(h))
+
+
+MIN_TICK_GAP = 0.15   # never check more often than this, even when coins jump
+
+
+class Pace:
+    """How quickly the bot really reacted: time between checks and work per check."""
+    def __init__(self):
+        self.last, self.gaps, self.work, self.early = None, [], [], 0
+
+    def tick(self, t):
+        if self.last is not None:
+            self.gaps.append(t - self.last)
+        self.last = t
+
+    def worked(self, secs):
+        self.work.append(secs)
+
+    def summary(self):
+        def pct(xs, p):
+            xs = sorted(xs)
+            return round(1000 * xs[min(len(xs) - 1, int(len(xs) * p))]) if xs else None
+        return {"checks": len(self.work), "ms_between_checks_typical": pct(self.gaps, 0.5),
+                "ms_between_checks_p99": pct(self.gaps, 0.99), "ms_between_checks_worst": pct(self.gaps, 1),
+                "ms_work_typical": pct(self.work, 0.5), "ms_work_p99": pct(self.work, 0.99),
+                "checks_started_early_by_coin_jump": self.early}
 
 
 def run_all(bots, minutes=None, recorder=None):
@@ -1044,6 +1117,10 @@ def run_all(bots, minutes=None, recorder=None):
     errors = 0
     next_beat, last_reads, last_live = time.time() + 60, 0, 0
     checked = False
+    stream = getattr(recorder.feed, "stream", None) if recorder else None
+    pace = Pace()
+    if recorder:
+        recorder.pace = pace
     try:
         # keep going while any strategy can trade, or forever if we're recording prices
         while recorder or any(b.active() for b in bots):
@@ -1052,6 +1129,9 @@ def run_all(bots, minutes=None, recorder=None):
                 break
             wait = 30
             started = time.time()
+            pace.tick(started)
+            if stream is not None and hasattr(stream, "mark"):
+                stream.mark()          # from here on, a coin jump starts the next check early
             try:
                 if recorder:
                     if hasattr(recorder.data, "refresh"):
@@ -1064,7 +1144,8 @@ def run_all(bots, minutes=None, recorder=None):
                 errors = 0
             except (ConnectionError, KeyError, ValueError) as e:
                 errors += 1
-                wait = min(60, 5 * errors)
+                # one hiccup costs a fraction of a second, not 5; a long outage backs off to 30s
+                wait = min(30, (1.0 if "429" in str(e) else 0.25) * 2 ** min(errors - 1, 7))
                 say(f"ERROR ({errors} in a row): {e} -- no trading, retrying in {wait}s")
                 for b in bots:
                     b.log.decision(action="ERROR", reason=str(e)[:200], balance=b.acct.balance)
@@ -1090,7 +1171,15 @@ def run_all(bots, minutes=None, recorder=None):
             if deadline:
                 wait = min(wait, max(0, deadline - time.time()))
             # keep a steady pace: subtract the time this tick's work took
-            time.sleep(max(0.02, wait - (time.time() - started)))
+            pace.worked(time.time() - started)
+            left = max(0.02, wait - (time.time() - started))
+            if errors or stream is None or not hasattr(stream, "wait_for_jump"):
+                time.sleep(left)
+            else:
+                gap = max(0.0, MIN_TICK_GAP - (time.time() - started))   # stay inside Kalshi's limits
+                time.sleep(min(left, gap))
+                if left > gap and stream.wait_for_jump(left - gap):
+                    pace.early += 1
     except KeyboardInterrupt:
         say("Stopped (cancelled). Saving data and health report.")
     finally:
@@ -1177,7 +1266,7 @@ def main():
                     os.remove(p)
         print("All paper accounts reset.")
         return
-    data = CachedData(KalshiData(base["api_base_urls"]))
+    data = CachedData(KalshiData(base["api_base_urls"]), background=True)
     stream = None
     if base.get("price_stream", True):
         stream = sig.CoinbaseStream([sig.coin_for(x) for x in base["series"]])
