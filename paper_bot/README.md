@@ -4,9 +4,9 @@ Paper money only. The bot reads Kalshi's public market data and live coin prices
 
 ## Versions tested side by side
 
-**Trading now (9):** `wait_10s`, `wait_model`, `calm_only`, `wait_10s_nostop`, `far_from_line`, `btc_predict`, `no_stop`, `model_stop` and `underdog_small`.
+**Trading now (7):** `wait_10s`, `wait_model`, `calm_only`, `wait_10s_nostop`, `far_from_line`, `no_stop` and `model_stop`.
 
-The other 20 below lost money both in the real round 1 test and in the 26-hour replay, so they were stopped on Dec 24 with `"live": false` in `config.json`. Their results are still in `data/`. Remove that line to start one again where it left off.
+The other 22 below lost money in the real round 1 test, so they were stopped on Dec 24 with `"live": false` in `config.json`. Their results are still in `data/`. Remove that line to start one again where it left off.
 
 Each version has its own $1,000 paper balance and its own folder in `data/`. They all trade the Bitcoin, Ethereum and Solana 15-min markets at the same time.
 

@@ -112,11 +112,12 @@
     {
       "name": "btc_predict",
       "description": "model picks the side: buys when model odds beat the price by 5c+ (50-95c, no stop)",
+      "backtest": true,
+      "live": false,
       "overrides": {
         "mode": "predict",
         "stop_loss_cents": 0
-      },
-      "backtest": true
+      }
     },
     {
       "name": "smart_size",
@@ -218,6 +219,7 @@
     {
       "name": "underdog_small",
       "description": "underdog with only 3% per trade",
+      "live": false,
       "overrides": {
         "mode": "underdog",
         "stop_loss_cents": 0,

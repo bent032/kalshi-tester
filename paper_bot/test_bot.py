@@ -356,7 +356,7 @@ class FilterTests(unittest.TestCase):
     def test_stopped_versions_do_not_trade(self):
         tmp = tempfile.mkdtemp()
         live = {c["name"] for c in bot.build_strategies(make_cfg(tmp))}
-        self.assertEqual(live, {"no_stop", "model_stop", "btc_predict", "underdog_small", "wait_10s",
+        self.assertEqual(live, {"no_stop", "model_stop", "wait_10s",
                                 "wait_model", "calm_only", "wait_10s_nostop", "far_from_line"})
         shutil.rmtree(tmp)
 
