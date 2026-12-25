@@ -1,5 +1,5 @@
 {
-  "balance": 1000.39,
+  "balance": 1006.22,
   "starting_balance": 1000.0,
   "positions": [],
   "trades": [
@@ -149,6 +149,27 @@
       "ideal_exit": 100,
       "pnl_simple": 7.7,
       "balance_after": 1000.39
+    },
+    {
+      "series": "KXBTC15M",
+      "ticker": "KXBTC15M-26DEC251515-15",
+      "side": "no",
+      "contracts": 106,
+      "entry_cents": 94.1,
+      "cost": 99.75,
+      "entry_fee": 0.42,
+      "ideal_entry": 94.1,
+      "entry_fee_rate": 0.07,
+      "entered_at": "2026-12-25T20:12:00.278282+00:00",
+      "close_time": "2026-12-25T20:15:00Z",
+      "exit_cents": 100,
+      "exit_fee": 0.0,
+      "exit_how": "settled_win",
+      "exited_at": "2026-12-25T20:15:46.638792+00:00",
+      "pnl": 5.83,
+      "ideal_exit": 100,
+      "pnl_simple": 5.83,
+      "balance_after": 1006.22
     }
   ],
   "traded_markets": [
@@ -158,7 +179,8 @@
     "KXBTC15M-26DEC250415-15",
     "KXBTC15M-26DEC250500-00",
     "KXBTC15M-26DEC250745-45",
-    "KXBTC15M-26DEC250800-00"
+    "KXBTC15M-26DEC250800-00",
+    "KXBTC15M-26DEC251515-15"
   ],
   "consecutive_losses": 0,
   "day": "2026-12-25",
