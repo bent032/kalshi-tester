@@ -1,33 +1,32 @@
 {
-  "run_started": "2026-12-24T22:16:56+00:00",
-  "run_ended": "2026-12-25T03:46:56+00:00",
+  "run_started": "2026-12-25T03:48:33+00:00",
+  "run_ended": "2026-12-25T09:18:33+00:00",
   "kalshi": {
-    "ticks": 78990,
-    "book_reads": 273364,
-    "live_reads": 233495,
+    "ticks": 79170,
+    "book_reads": 274885,
+    "live_reads": 234775,
     "book_errors": 0,
-    "errors_printed": 5,
     "live_share": 0.854,
-    "avg_book_age_s": 0.1,
-    "last_error": "markets KXETH15M: Remote end closed connection without response",
+    "avg_book_age_s": 0.04,
+    "last_error": null,
     "batch_order_books_allowed": true,
-    "kalshi_requests": 91633,
-    "avg_request_ms": 85
+    "kalshi_requests": 91312,
+    "avg_request_ms": 33
   },
   "reaction": {
-    "checks": 78990,
+    "checks": 79170,
     "ms_between_checks_typical": 250,
-    "ms_between_checks_p99": 258,
-    "ms_between_checks_worst": 2741,
-    "ms_work_typical": 73,
-    "ms_work_p99": 238,
-    "checks_started_early_by_coin_jump": 87
+    "ms_between_checks_p99": 250,
+    "ms_between_checks_worst": 253,
+    "ms_work_typical": 35,
+    "ms_work_p99": 69,
+    "checks_started_early_by_coin_jump": 3
   },
   "strategy_waits_no_live_prices": 0,
   "coinbase_stream": {
-    "messages": 309426,
+    "messages": 334757,
     "connected_at_end": true,
-    "connects": 3
+    "connects": 1
   },
   "coin_price_failures": 0
 }
