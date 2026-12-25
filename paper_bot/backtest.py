@@ -25,6 +25,7 @@ import math
 import os
 import random
 from collections import defaultdict
+from datetime import datetime, timezone
 
 import bot
 import signals as sig
@@ -140,13 +141,18 @@ def info_at(rows, i, cfg, cache):
     if cfg.get("min_line_distance") and cache[i]["line_z"] is None and len(rows[i]) > 4:
         hist = [(-r[0], r[3]) for r in rows[max(0, i - 320):i + 1] if r[3]]
         cache[i]["line_z"] = sig.line_distance(hist, rows[i][4], 0, -rows[i][0])
+    if cfg.get("adaptive") and "jump_z" not in cache[i]:
+        hist = [(-r[0], r[3]) for r in rows[max(0, i - 320):i + 1] if len(r) > 3 and r[3]]
+        cache[i]["jump_z"] = sig.jump_z(hist, -rows[i][0])
     return cache[i]
 
 
-def simulate(rows, result, cfg, rng=None, cache=None, close=0.0):
+def simulate(rows, result, cfg, rng=None, cache=None, close=None):
     """The trade this strategy makes in this market, or None. rng=None: no hidden-dip correction."""
     cache = {} if cache is None else cache
-    held, i = {}, 0
+    held, i, base = {}, 0, cfg
+    close_dt = close and datetime.fromtimestamp(close, timezone.utc)
+    close = close or 0.0
     window, cutoff = cfg["entry_window_seconds"], cfg["entry_cutoff_seconds"]
     while i < len(rows) and rows[i][0] > window:
         i += 1
@@ -154,6 +160,7 @@ def simulate(rows, result, cfg, rng=None, cache=None, close=0.0):
     while i < len(rows) and rows[i][0] > cutoff:
         secs, q = rows[i][0], rows[i][1]
         info = info_at(rows, i, cfg, cache)
+        cfg = sig.adapt(base, q, info, close_dt)
         side, _, stake = sig.decide(cfg, q, info, bot.pick_entry)
         if rng and cfg.get("hold_seconds"):
             raw = bot.pick_entry(q, cfg)[0]
@@ -167,7 +174,8 @@ def simulate(rows, result, cfg, rng=None, cache=None, close=0.0):
     if not side:
         return None
     entry, entry_secs = rows[i][1][f"{side}_ask"], rows[i][0]
-    pos, stop = {"side": side, "entry_cents": entry}, cfg.get("stop_loss_cents")
+    stop = sig.stop_price(cfg, entry)
+    pos = {"side": side, "entry_cents": entry, "stop_cents": stop}
     how, exit_px, exit_secs = None, None, -10     # settles about 10s after the close
     for j in range(i + 1, len(rows)):
         secs, q = rows[j][0], rows[j][1]

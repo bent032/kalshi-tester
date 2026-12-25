@@ -353,18 +353,66 @@ class FilterTests(unittest.TestCase):
         self.assertLess(sig.line_distance(hist, 101, 160, 60), -2)
         self.assertIsNone(sig.line_distance(hist[:5], 99, 160, 60))
 
+    def test_adaptive_changes_with_conditions(self):
+        import signals as sig
+        cfg = self.cfg("adaptive")
+        q = {"yes_ask": 79, "yes_bid": 78, "no_ask": 22, "no_bid": 21}
+        sunday = datetime(2026, 12, 27, 13, 30, tzinfo=timezone.utc)
+        monday = datetime(2026, 12, 28, 13, 30, tzinfo=timezone.utc)       # 8:30am New York
+
+        def at(info, close=sunday, q=q):
+            c = sig.adapt(cfg, q, info, close)
+            return c["warning_points"], c["entry_threshold_cents"], c["hold_seconds"], sig.stop_price(c, 90)
+        self.assertEqual(at({}), (0, 78, 10, 60))
+        self.assertEqual(at({"swing": 20}), (1, 81, 15, 55))
+        self.assertEqual(at({}, monday), (1, 81, 15, 55))
+        self.assertEqual(at({"jump_z": -3})[0], 1)
+        self.assertEqual(at({}, q=dict(q, yes_bid=75))[0], 1)
+        self.assertEqual(at({"swing": 40})[0], 2)
+        for swing, ok in ((20, True), (40, False)):
+            c, held = sig.adapt(cfg, dict(q, yes_ask=90, yes_bid=89), {"swing": swing}, sunday), {}
+            for t in range(16):
+                why = sig.extra_filter(c, held, "T", "yes", dict(q, yes_ask=90, yes_bid=89), {}, t, bot.pick_entry)
+            self.assertEqual(why is None, ok)
+        self.assertIs(sig.adapt(self.cfg("baseline"), q, {}, sunday).get("warning_points"), None)
+
+    def test_adaptive_stop_is_set_when_buying(self):
+        tmp = tempfile.mkdtemp()
+        close = datetime(2026, 12, 20, 15, 15, tzinfo=timezone.utc)        # a Sunday
+        clock = Clock(close)
+        orig, bot.now_utc = bot.now_utc, clock
+        try:
+            cfg = {c["name"]: c for c in bot.build_strategies(make_cfg(tmp))}["adaptive"]
+            data = FakeData(close)
+            b = bot.Bot(cfg, data=data)
+            data.set(90, 89)
+            for s in range(150, 138, -1):
+                clock.t = close - timedelta(seconds=s)
+                b.step()
+            self.assertEqual(b.acct.s["positions"][0]["stop_cents"], 60)
+            clock.t = close - timedelta(seconds=100)
+            data.set(63, 62)
+            b.step()
+            self.assertEqual(len(b.acct.s["positions"]), 1)
+            data.set(60, 59)
+            b.step()
+            self.assertEqual(b.acct.s["trades"][0]["exit_how"], "stop_loss")
+        finally:
+            bot.now_utc = orig
+            shutil.rmtree(tmp)
+
     def test_stopped_versions_do_not_trade(self):
         tmp = tempfile.mkdtemp()
         live = {c["name"] for c in bot.build_strategies(make_cfg(tmp))}
         self.assertEqual(live, {"no_stop", "model_stop", "wait_10s",
-                                "wait_model", "calm_only", "wait_10s_nostop", "far_from_line"})
+                                "wait_model", "calm_only", "wait_10s_nostop", "far_from_line", "adaptive"})
         shutil.rmtree(tmp)
 
     def test_only_the_profitable_strategies_are_backtested(self):
         with open(os.path.join(bot.HERE, "config.json")) as f:
             marked = {s["name"] for s in json.load(f)["strategies"] if s.get("backtest")}
         self.assertEqual(marked, {"wait_10s", "wait_model", "btc_predict", "calm_only",
-                                  "wait_10s_nostop", "far_from_line"})
+                                  "wait_10s_nostop", "far_from_line", "adaptive"})
 
     def test_pauses_off_when_zero(self):
         tmp = tempfile.mkdtemp()

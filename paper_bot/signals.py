@@ -391,6 +391,37 @@ def line_distance(hist, target, close_epoch, now_epoch):
     return math.log(pts[-1][1] / target) / (vol_per_sec(pts) * math.sqrt(left))
 
 
+def warning_points(ad, q, info, close_dt):
+    """How risky the market looks right now (0-3), for the adaptive strategy."""
+    swing = info.get("swing") or 0
+    pts = sum(swing > x for x in ad["swing_cents"])
+    pts += in_skip_window(close_dt, ad["news_times_et"])
+    pts += abs(info.get("jump_z") or 0) > ad["jump_z"]
+    bid, ask = q.get("yes_bid"), q.get("yes_ask")
+    pts += not (bid and ask) or ask - bid > ad["spread_cents"]
+    return min(3, pts)
+
+
+def adapt(cfg, q, info, close_dt):
+    """Adaptive strategy: the entry price, wait time and stop distance for this moment's
+    warning points. Every other strategy gets its own settings back unchanged."""
+    ad = cfg.get("adaptive")
+    if not ad:
+        return cfg
+    pts = warning_points(ad, q, info, close_dt)
+    return dict(cfg, warning_points=pts,
+                entry_threshold_cents=min(92, cfg["entry_threshold_cents"] + ad["entry_step_cents"] * pts),
+                hold_seconds=cfg["hold_seconds"] + ad["hold_step_seconds"] * pts,
+                stop_gap_cents=ad["stop_gap_cents"] + ad["stop_step_cents"] * pts)
+
+
+def stop_price(cfg, ask):
+    """The stop for a trade bought at `ask`: fixed for most strategies, set per trade for adaptive."""
+    if cfg.get("stop_gap_cents"):
+        return max(5, min(80, ask - cfg["stop_gap_cents"]))
+    return cfg.get("stop_loss_cents")
+
+
 def extra_filter(cfg, held, ticker, side, q, info, now_epoch, pick_entry):
     """Extra conditions on top of decide(), shared by the live bot and the backtest.
     Call it on every check (even when side is None) so it can time how long a price has held.
@@ -408,6 +439,8 @@ def extra_filter(cfg, held, ticker, side, q, info, now_epoch, pick_entry):
             return f"waiting for the price to hold {cfg['hold_seconds']}s"
     if not side:
         return None
+    if cfg.get("adaptive") and cfg["warning_points"] >= cfg["adaptive"]["skip_at_points"]:
+        return f"too risky ({cfg['warning_points']} warning points)"
     calm = cfg.get("calm_max_swing_cents")
     if calm is not None and (info.get("swing") or 0) > calm:
         return f"too swingy ({info['swing']:.0f}c in the last minute)"
@@ -445,6 +478,7 @@ def exit_signal(cfg, pos, q, info, held_secs):
     sp = side_prob(info.get("model_p"), side)
     if ms and sp is not None and sp < ms:
         return "model_stop", f"model dropped to {sp:.0%} (< {ms:.0%}), bid still {bid}c"
-    if cfg.get("stop_loss_cents") and bid < cfg["stop_loss_cents"]:
-        return "stop_loss", f"bid {bid}c < {cfg['stop_loss_cents']}c"
+    stop = pos.get("stop_cents") or cfg.get("stop_loss_cents")
+    if stop and bid < stop:
+        return "stop_loss", f"bid {bid}c < {stop:g}c"
     return None

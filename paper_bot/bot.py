@@ -598,7 +598,7 @@ class PaperAccount:
 
     # -- actions --
     def buy(self, series, ticker, side, ask, close_time, stake_fraction=None,
-            contracts=None, fee_rate=None, ideal_price=None):
+            contracts=None, fee_rate=None, ideal_price=None, extra=None):
         n = contracts if contracts is not None else contracts_for(
             self.balance, stake_fraction or self.cfg["stake_fraction"], ask)
         if n < 1:
@@ -610,7 +610,7 @@ class PaperAccount:
         pos = {"series": series, "ticker": ticker, "side": side, "contracts": n,
                "entry_cents": ask, "cost": cost, "entry_fee": fee,
                "ideal_entry": ask if ideal_price is None else ideal_price, "entry_fee_rate": rate,
-               "entered_at": now_utc().isoformat(), "close_time": close_time}
+               "entered_at": now_utc().isoformat(), "close_time": close_time, **(extra or {})}
         self.s["positions"].append(pos)
         self.s["traded_markets"].append(ticker)
         self.s["traded_markets"] = self.s["traded_markets"][-500:]
@@ -853,6 +853,7 @@ class Bot:
             return cfg["check_interval_seconds"]
         q = quote(m)
         info = self.state.info(ticker) if self.state else {}
+        cfg = sig.adapt(cfg, q, info, close)
         side, reason, stake = sig.decide(cfg, q, info, pick_entry)
         blocked = sig.extra_filter(cfg, self.held, ticker, side, q, info, now.timestamp(), pick_entry)
         if blocked:
@@ -889,8 +890,12 @@ class Bot:
 
         top = q[f"{side}_ask"]
         n, ask = self.buy_fill(ticker, side, q, stake)
+        extra = {}
+        if cfg.get("adaptive"):
+            extra = {"stop_cents": sig.stop_price(cfg, top), "warning_points": cfg["warning_points"]}
+            reason += f"; {cfg['warning_points']} warning points, stop {extra['stop_cents']:g}c"
         pos = self.acct.buy(series, ticker, side, ask, m.get("close_time"), stake, contracts=n,
-                            ideal_price=top)
+                            ideal_price=top, extra=extra)
         if not pos:
             self.log.decision(series=series, ticker=ticker, seconds_left=int(secs_left),
                               action="WAIT", reason="balance too small for 1 contract",

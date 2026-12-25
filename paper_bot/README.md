@@ -4,7 +4,7 @@ Paper money only. The bot reads Kalshi's public market data and live coin prices
 
 ## Versions tested side by side
 
-**Trading now (7):** `wait_10s`, `wait_model`, `calm_only`, `wait_10s_nostop`, `far_from_line`, `no_stop` and `model_stop`.
+**Trading now (8):** `wait_10s`, `wait_model`, `calm_only`, `wait_10s_nostop`, `far_from_line`, `adaptive`, `no_stop` and `model_stop`.
 
 The other 22 below lost money in the real round 1 test, so they were stopped on Dec 24 with `"live": false` in `config.json`. Their results are still in `data/`. Remove that line to start one again where it left off.
 
@@ -34,6 +34,15 @@ Each version has its own $1,000 paper balance and its own folder in `data/`. The
 | `wait_10s_nostop` | `wait_10s` with no stop loss |
 | `calm_only` | baseline, but skips markets that swung more than 15c in the last minute, with a 65c stop |
 | `far_from_line` | baseline, but the coin must be well past the target for the time left, with a 65c stop (very few trades) |
+| `adaptive` | changes its entry price, wait and stop with conditions (below) |
+
+`adaptive` counts warning points each time it looks: price swing over 15c in the last minute (1) or over 30c (2), a weekday report or market-open time (1), a sudden coin jump (1), and a gap of more than 1.5c between the buy and sell price (1). The news times are fixed New York times; it does not read headlines.
+
+| Points | Buys at | Price must hold | Stop |
+|---|---|---|---|
+| 0 | 78-95c | 10s | 30c below entry |
+| 1 | 81-95c | 15s | 35c below entry |
+| 2+ | no trade | | |
 
 **Model and speed strategies**
 
@@ -109,7 +118,7 @@ The comparison table shows both side by side, plus the difference (**slippage**)
 
 While it runs, the bot records every 15-min market (all 3 coins) once a second: Kalshi's prices, the live coin price, the target, and the model's odds. Files are `data/prices/prices_*.csv.gz`, and how each market ended goes in `data/prices/results.csv`. Recording continues even when every version is paused.
 
-`python backtest.py` replays all of it through the strategies marked `"backtest": true` in `config.json`: `wait_10s`, `wait_model`, `btc_predict`, `calm_only`, `wait_10s_nostop` and `far_from_line`. Each starts with $1,000 and bets 10% of the cash it has at that moment, fees included, using the same entry and exit code as the live bot. It prints:
+`python backtest.py` replays all of it through the strategies marked `"backtest": true` in `config.json`: `wait_10s`, `wait_model`, `btc_predict`, `calm_only`, `wait_10s_nostop`, `far_from_line` and `adaptive`. Each starts with $1,000 and bets 10% of the cash it has at that moment, fees included, using the same entry and exit code as the live bot. It prints:
 
 1. **Results**: trades, win rate, end balance, biggest drop, and the same strategy started fresh on only the first 60% or last 40% of the time.
 2. **Model accuracy**: when the model says 80-90% YES, how often YES really won, next to Kalshi's own price.

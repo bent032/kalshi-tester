@@ -62,6 +62,7 @@
   "hold_seconds": 0,
   "calm_max_swing_cents": null,
   "min_line_distance": null,
+  "adaptive": null,
   "strategies": [
     {
       "name": "baseline",
@@ -349,6 +350,51 @@
       "overrides": {
         "min_line_distance": 2,
         "stop_loss_cents": 65
+      }
+    },
+    {
+      "name": "adaptive",
+      "description": "counts warning points (price swing, news time, coin jump, wide spread); more points = higher entry price, longer wait, wider stop; 2+ points = no trade",
+      "backtest": true,
+      "overrides": {
+        "entry_threshold_cents": 78,
+        "hold_seconds": 10,
+        "stop_loss_cents": 0,
+        "adaptive": {
+          "swing_cents": [
+            15,
+            30
+          ],
+          "jump_z": 2,
+          "spread_cents": 1.5,
+          "news_times_et": [
+            [
+              "08:20",
+              "08:50"
+            ],
+            [
+              "09:20",
+              "09:50"
+            ],
+            [
+              "09:50",
+              "10:20"
+            ],
+            [
+              "13:50",
+              "14:20"
+            ],
+            [
+              "15:50",
+              "16:10"
+            ]
+          ],
+          "entry_step_cents": 3,
+          "hold_step_seconds": 5,
+          "stop_gap_cents": 30,
+          "stop_step_cents": 5,
+          "skip_at_points": 2
+        }
       }
     }
   ]
