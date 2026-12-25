@@ -7,12 +7,14 @@ on:
         description: "How many minutes to run (max ~330)"
         default: "330"
   schedule:
-    # Starts a new ~5h30m run every 6 hours so the test keeps going on its own.
-    # Delete these two lines if you only want to start it by hand.
+    # Backup only: each run starts the next one itself (last step below). This catches the
+    # case where a run failed or was cancelled. To stop the bot for good, delete these two
+    # lines and the last step, then cancel the current run.
     - cron: "0 */6 * * *"
 
 permissions:
   contents: write   # lets the bot save its paper balance + logs back to the repo
+  actions: write    # lets a finished run start the next one
 
 concurrency:
   group: kalshi-paper-bot
@@ -41,7 +43,14 @@ jobs:
         working-directory: paper_bot
         run: python -m unittest -v
 
+      - name: Share balances every 10 minutes (live-balances branch)
+        working-directory: paper_bot
+        env:
+          RUN_MINUTES: ${{ github.event.inputs.minutes || '330' }}
+        run: nohup python live_status.py --share > /tmp/live_status.log 2>&1 &
+
       - name: Run paper bot
+        id: bot
         working-directory: paper_bot
         run: python bot.py --minutes "${{ github.event.inputs.minutes || '330' }}"
 
@@ -73,6 +82,15 @@ jobs:
           git pull --rebase
           git push
 
+      - name: Share the final balances
+        if: always()
+        continue-on-error: true
+        working-directory: paper_bot
+        run: |
+          pkill -f "live_status.py --share" || true
+          python live_status.py --final
+          cat /tmp/live_status.log
+
       - name: Backtest on all recorded prices
         if: always()
         timeout-minutes: 15
@@ -86,3 +104,21 @@ jobs:
             cat /tmp/backtest.txt
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
+
+      # Skipped if the bot crashed or the run was cancelled, so a broken bot can't restart
+      # itself over and over.
+      - name: Start the next run
+        if: ${{ !cancelled() && steps.bot.conclusion == 'success' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          runs="repos/$GITHUB_REPOSITORY/actions/workflows/paper-bot.yml/runs"
+          waiting=0
+          for s in pending queued; do
+            waiting=$((waiting + $(gh api "$runs?status=$s" --jq .total_count)))
+          done
+          if [ "$waiting" -gt 0 ]; then
+            echo "The next run is already waiting."
+          else
+            gh workflow run paper-bot.yml --repo "$GITHUB_REPOSITORY" --ref main
+          fi

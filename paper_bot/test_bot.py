@@ -923,6 +923,30 @@ class DualScoreTests(unittest.TestCase):
             shutil.rmtree(tmp)
 
 
+class LiveStatusTests(unittest.TestCase):
+    def test_balances_count_open_trades_and_change_this_run(self):
+        import live_status
+        tmp = tempfile.mkdtemp()
+        os.makedirs(os.path.join(tmp, "no_stop"))
+        with open(os.path.join(tmp, "no_stop", "paper_state.json"), "w") as f:
+            json.dump({"balance": 950.0, "positions": [{"cost": 99.0, "entry_fee": 1.0}],
+                       "trades": [{"pnl": 60.0}, {"pnl": -10.0}]}, f)
+        rows = {v["name"]: v for v in live_status.balances(tmp)}
+        self.assertEqual(rows["no_stop"], {"name": "no_stop", "balance": 1050.0, "trades": 2, "wins": 1,
+                                           "open_trades": 1})
+        self.assertEqual(rows["adaptive"]["balance"], 1000.0)          # no trades yet
+        self.assertNotIn("baseline", rows)                             # stopped version
+        orig, live_status.balances = live_status.balances, lambda: [dict(rows["no_stop"])]
+        try:
+            st = live_status.status({"started": "a", "ends_about": "b",
+                                     "versions": {"no_stop": {"balance": 1020.0, "trades": 1}}})
+        finally:
+            live_status.balances = orig
+            shutil.rmtree(tmp)
+        self.assertEqual((st["versions"][0]["change_this_run"], st["versions"][0]["trades_this_run"]), (30.0, 1))
+        self.assertIn("| no_stop | $1,050.00 | +30.00 | 2 | 1 | 1 |", live_status.table(st))
+
+
 class TakeProfitTests(unittest.TestCase):
     def test_underdog_take_profit(self):
         tmp = tempfile.mkdtemp()

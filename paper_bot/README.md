@@ -133,7 +133,7 @@ python backtest.py --all                 # the other versions too, stopped ones 
 
 ## On GitHub
 
-Go to **Actions → Kalshi paper bot → Run workflow**. Each run lasts about 5.5 hours, saves `data/` back to the repo, and starts again every 6 hours with the same balances. **Every run's page shows the results table and the full backtest at the top**, so you can check them on your phone.
+Go to **Actions → Kalshi paper bot → Run workflow**. Each run lasts about 5.5 hours, saves `data/` back to the repo, and then starts the next run with the same balances. (A 6-hourly schedule is the backup if a run fails or is cancelled.) While a run is going, the [live-balances branch](https://github.com/bent032/kalshi-tester/tree/live-balances) shows the current balances, updated every 10 minutes. **Every run's page shows the results table and the full backtest at the top**, so you can check them on your phone.
 
 ## Base rules (all editable in `config.json`)
 
