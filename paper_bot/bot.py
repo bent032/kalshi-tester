@@ -55,11 +55,14 @@ def load_config(path=None):
     return cfg
 
 
-def build_strategies(base):
+def build_strategies(base, stopped=False):
     """One config per strategy: base settings + that strategy's overrides,
-    each with its own data folder (data/<name>/)."""
+    each with its own data folder (data/<name>/).
+    Strategies with "live": false are left out unless stopped=True (tests and backtest)."""
     out = []
     for s in base.get("strategies") or [{"name": "main", "overrides": {}}]:
+        if not s.get("live", True) and not stopped:
+            continue
         c = {k: v for k, v in base.items() if k != "strategies"}
         c.update(s.get("overrides", {}))
         c["name"] = s["name"]

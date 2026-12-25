@@ -177,7 +177,7 @@ class StrategyTests(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.mkdtemp()
         base = make_cfg(self.tmp)
-        self.cfgs = {c["name"]: c for c in bot.build_strategies(base)}
+        self.cfgs = {c["name"]: c for c in bot.build_strategies(base, stopped=True)}
         self.start = datetime(2026, 12, 21, 15, 0, tzinfo=timezone.utc)
         self.close = self.start + timedelta(minutes=15)
         self.clock = Clock(self.start)
@@ -277,7 +277,7 @@ class RecorderAndBacktestTests(unittest.TestCase):
         self.assertEqual(len(markets), 1)
         rows, result, info = markets["KXBTC15M-TEST"]
         self.assertEqual((len(rows), result), (6, "yes"))
-        cfgs = {c["name"]: c for c in bot.build_strategies(self.base)}
+        cfgs = {c["name"]: c for c in bot.build_strategies(self.base, stopped=True)}
         stop70 = backtest.simulate(rows, result, cfgs["baseline"])
         self.assertEqual((stop70["entry"], stop70["how"], stop70["exit"]), (90, "stop_loss", 60))
         self.assertEqual(backtest.simulate(rows, result, cfgs["no_stop"])["how"], "settled_win")
@@ -307,7 +307,7 @@ class FilterTests(unittest.TestCase):
 
     def cfg(self, name):
         with open(os.path.join(bot.HERE, "config.json")) as f:
-            return {c["name"]: c for c in bot.build_strategies(dict(json.load(f), data_dir="unused"))}[name]
+            return {c["name"]: c for c in bot.build_strategies(dict(json.load(f), data_dir=tempfile.gettempdir()), stopped=True)}[name]
 
     def test_hold_skips_spike(self):
         import backtest
@@ -352,6 +352,13 @@ class FilterTests(unittest.TestCase):
         self.assertGreater(sig.line_distance(hist, 99, 160, 60), 2)
         self.assertLess(sig.line_distance(hist, 101, 160, 60), -2)
         self.assertIsNone(sig.line_distance(hist[:5], 99, 160, 60))
+
+    def test_stopped_versions_do_not_trade(self):
+        tmp = tempfile.mkdtemp()
+        live = {c["name"] for c in bot.build_strategies(make_cfg(tmp))}
+        self.assertEqual(live, {"no_stop", "model_stop", "btc_predict", "underdog_small", "wait_10s",
+                                "wait_model", "calm_only", "wait_10s_nostop", "far_from_line"})
+        shutil.rmtree(tmp)
 
     def test_only_the_profitable_strategies_are_backtested(self):
         with open(os.path.join(bot.HERE, "config.json")) as f:

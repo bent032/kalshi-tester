@@ -2,7 +2,11 @@
 
 Paper money only. The bot reads Kalshi's public market data and live coin prices from Coinbase (no API key, no account needed) and keeps pretend balances. It never sends real orders.
 
-## 29 versions tested side by side
+## Versions tested side by side
+
+**Trading now (9):** `wait_10s`, `wait_model`, `calm_only`, `wait_10s_nostop`, `far_from_line`, `btc_predict`, `no_stop`, `model_stop` and `underdog_small`.
+
+The other 20 below lost money both in the real round 1 test and in the 26-hour replay, so they were stopped on Dec 24 with `"live": false` in `config.json`. Their results are still in `data/`. Remove that line to start one again where it left off.
 
 Each version has its own $1,000 paper balance and its own folder in `data/`. They all trade the Bitcoin, Ethereum and Solana 15-min markets at the same time.
 
@@ -115,7 +119,7 @@ Prices are saved once a second, so quick dips in between are missing. The backte
 ```
 python backtest.py --series KXBTC15M     # Bitcoin only
 python backtest.py --trades wait_10s     # every trade one strategy made
-python backtest.py --all                 # the other live versions too (not the lag, BTC-follow or limit-order ones)
+python backtest.py --all                 # the other versions too, stopped ones included (not the lag, BTC-follow or limit-order ones)
 ```
 
 ## On GitHub

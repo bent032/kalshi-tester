@@ -66,6 +66,7 @@
     {
       "name": "baseline",
       "description": "81c entry, 95c max, 70c stop loss, last 3 min",
+      "live": false,
       "overrides": {}
     },
     {
@@ -78,6 +79,7 @@
     {
       "name": "max_90",
       "description": "same as baseline but 90c max entry",
+      "live": false,
       "overrides": {
         "max_entry_price_cents": 90
       }
@@ -85,6 +87,7 @@
     {
       "name": "last_90s",
       "description": "same as baseline but only enters in the last 90 seconds",
+      "live": false,
       "overrides": {
         "entry_window_seconds": 90
       }
@@ -92,6 +95,7 @@
     {
       "name": "last_90s_nostop",
       "description": "only enters in the last 90 seconds, NO stop loss",
+      "live": false,
       "overrides": {
         "entry_window_seconds": 90,
         "stop_loss_cents": 0
@@ -100,6 +104,7 @@
     {
       "name": "btc_confirm",
       "description": "baseline, but only buys if the coin-price model agrees >= 90%",
+      "live": false,
       "overrides": {
         "model_min_prob": 0.9
       }
@@ -116,6 +121,7 @@
     {
       "name": "smart_size",
       "description": "baseline, but bets 7.5-8% on risky trades and 10-12% on safe ones",
+      "live": false,
       "overrides": {
         "sizing": "smart"
       }
@@ -123,6 +129,7 @@
     {
       "name": "underdog",
       "description": "swingy markets: buys the cheap side at 3-15c, holds to the end (10%)",
+      "live": false,
       "overrides": {
         "mode": "underdog",
         "stop_loss_cents": 0
@@ -131,6 +138,7 @@
     {
       "name": "underdog_tp2x",
       "description": "underdog, sells when the price hits 2x what it paid",
+      "live": false,
       "overrides": {
         "mode": "underdog",
         "stop_loss_cents": 0,
@@ -140,6 +148,7 @@
     {
       "name": "underdog_tp3x",
       "description": "underdog, sells when the price hits 3x what it paid",
+      "live": false,
       "overrides": {
         "mode": "underdog",
         "stop_loss_cents": 0,
@@ -149,6 +158,7 @@
     {
       "name": "underdog_tp4x",
       "description": "underdog, sells when the price hits 4x what it paid",
+      "live": false,
       "overrides": {
         "mode": "underdog",
         "stop_loss_cents": 0,
@@ -158,6 +168,7 @@
     {
       "name": "underdog_tp5x",
       "description": "underdog, sells when the price hits 5x what it paid",
+      "live": false,
       "overrides": {
         "mode": "underdog",
         "stop_loss_cents": 0,
@@ -167,6 +178,7 @@
     {
       "name": "underdog_tp6x",
       "description": "underdog, sells when the price hits 6x what it paid",
+      "live": false,
       "overrides": {
         "mode": "underdog",
         "stop_loss_cents": 0,
@@ -176,6 +188,7 @@
     {
       "name": "underdog_tp8x",
       "description": "underdog, sells when the price hits 8x what it paid",
+      "live": false,
       "overrides": {
         "mode": "underdog",
         "stop_loss_cents": 0,
@@ -185,6 +198,7 @@
     {
       "name": "underdog_tp50c",
       "description": "underdog, sells when the price reaches 50c",
+      "live": false,
       "overrides": {
         "mode": "underdog",
         "stop_loss_cents": 0,
@@ -194,6 +208,7 @@
     {
       "name": "underdog_tp80c",
       "description": "underdog, sells when the price reaches 80c",
+      "live": false,
       "overrides": {
         "mode": "underdog",
         "stop_loss_cents": 0,
@@ -220,6 +235,7 @@
     {
       "name": "lag_snipe",
       "description": "any time in the market: coin price jumps, Kalshi hasn't caught up -> buy, hold to the end",
+      "live": false,
       "overrides": {
         "mode": "lag",
         "entry_window_seconds": 840,
@@ -229,6 +245,7 @@
     {
       "name": "lag_scalp",
       "description": "same entry as lag_snipe, but sells once Kalshi catches up: +6c profit, -6c stop, or 30s max (up to 5 trades per market)",
+      "live": false,
       "overrides": {
         "mode": "lag",
         "scalp_target_cents": 6,
@@ -242,6 +259,7 @@
     {
       "name": "follow_btc",
       "description": "ETH/SOL only: BTC jumps, this coin hasn't followed yet -> buy, scalp exits like lag_scalp",
+      "live": false,
       "overrides": {
         "mode": "follow_btc",
         "scalp_target_cents": 6,
@@ -255,6 +273,7 @@
     {
       "name": "avoid_news",
       "description": "baseline, but skips weekday news / market-open times (8:20-8:50, 9:20-9:50, 1:50-2:20, 3:50-4:10 NY)",
+      "live": false,
       "overrides": {
         "skip_times_et": [
           [
@@ -279,6 +298,7 @@
     {
       "name": "limit_entry",
       "description": "baseline, but places a limit order 2c below the ask (cheaper, lower fee) and cancels if not filled in 15s",
+      "live": false,
       "overrides": {
         "limit_improve_cents": 2
       }

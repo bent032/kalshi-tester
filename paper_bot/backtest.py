@@ -9,7 +9,7 @@ Entries and exits use the same code as the live bot (signals.py).
   python backtest.py                       results, early vs later markets, model accuracy
   python backtest.py --series KXBTC15M     one coin only
   python backtest.py --trades wait_10s     list one strategy's trades
-  python backtest.py --all                 the other live versions too (not lag, BTC-follow or limit orders)
+  python backtest.py --all                 the other versions too, stopped ones included (not lag, BTC-follow or limit orders)
 
 Two corrections, both measured on the live round 1 trades (Dec 21-24):
   - Prices are saved once a second, but the live bot looks more often and catches quick dips in
@@ -276,14 +276,14 @@ def main():
     ap = argparse.ArgumentParser(description="Backtest on recorded Kalshi prices")
     ap.add_argument("--series", help="only these coins, e.g. KXBTC15M,KXETH15M")
     ap.add_argument("--trades", help="list every trade for one strategy")
-    ap.add_argument("--all", action="store_true", help="the other live versions too")
+    ap.add_argument("--all", action="store_true", help="the other versions too")
     ap.add_argument("--top", type=int, default=99, help="show only the best N")
     ap.add_argument("--data", default=os.path.join(HERE, "data", "prices"))
     a = ap.parse_args()
 
     base = bot.load_config()
     marked = {s["name"] for s in base["strategies"] if s.get("backtest")}
-    cfgs = [c for c in bot.build_strategies(base) if a.all or c["name"] in marked or c["name"] == a.trades]
+    cfgs = [c for c in bot.build_strategies(base, stopped=True) if a.all or c["name"] in marked or c["name"] == a.trades]
     # not supported here: lag and BTC-follow versions, resting limit orders
     cfgs = [c for c in cfgs if c["mode"] in ("favorite", "predict", "underdog") and not c["limit_improve_cents"]]
     markets = load(a.data, a.series.split(",") if a.series else None)
