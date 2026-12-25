@@ -381,6 +381,45 @@ def decide(cfg, q, info, pick_entry):
     return side, reason, stake
 
 
+def line_distance(hist, target, close_epoch, now_epoch):
+    """How far the coin is past the target, measured in typical moves for the time left.
+    +2 = comfortably above the target, -2 = comfortably below."""
+    pts = [(t, p) for t, p in hist if now_epoch - t <= 300]
+    left = close_epoch - now_epoch
+    if len(pts) < 30 or not target or left <= 0:
+        return None
+    return math.log(pts[-1][1] / target) / (vol_per_sec(pts) * math.sqrt(left))
+
+
+def extra_filter(cfg, held, ticker, side, q, info, now_epoch, pick_entry):
+    """Extra conditions on top of decide(), shared by the live bot and the backtest.
+    Call it on every check (even when side is None) so it can time how long a price has held.
+    held: {ticker: [side, since, last seen]}. Returns None if fine, else why not to buy."""
+    if cfg.get("hold_seconds"):
+        raw = pick_entry(q, cfg)[0]
+        h = held.get(ticker)
+        if not raw:
+            held.pop(ticker, None)
+        elif not h or h[0] != raw or now_epoch - h[2] > 3:   # new side, or we lost sight of it
+            h = held[ticker] = [raw, now_epoch, now_epoch]
+        else:
+            h[2] = now_epoch
+        if side and (raw != side or now_epoch - h[1] < cfg["hold_seconds"]):
+            return f"waiting for the price to hold {cfg['hold_seconds']}s"
+    if not side:
+        return None
+    calm = cfg.get("calm_max_swing_cents")
+    if calm is not None and (info.get("swing") or 0) > calm:
+        return f"too swingy ({info['swing']:.0f}c in the last minute)"
+    need = cfg.get("min_line_distance")
+    if need:
+        z = info.get("line_z")
+        z = None if z is None else (z if side == "yes" else -z)
+        if z is None or z < need:
+            return f"coin not far enough past the target ({z if z is None else round(z, 1)} < {need})"
+    return None
+
+
 # ----------------------------------------------------------------------------
 # Exits (everything except settlement)
 # ----------------------------------------------------------------------------

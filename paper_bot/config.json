@@ -59,6 +59,9 @@
   "price_stream": true,
   "model_clamp": 0.02,
   "require_live_prices": true,
+  "hold_seconds": 0,
+  "calm_max_swing_cents": null,
+  "min_line_distance": null,
   "strategies": [
     {
       "name": "baseline",
@@ -107,7 +110,8 @@
       "overrides": {
         "mode": "predict",
         "stop_loss_cents": 0
-      }
+      },
+      "backtest": true
     },
     {
       "name": "smart_size",
@@ -277,6 +281,52 @@
       "description": "baseline, but places a limit order 2c below the ask (cheaper, lower fee) and cancels if not filled in 15s",
       "overrides": {
         "limit_improve_cents": 2
+      }
+    },
+    {
+      "name": "wait_10s",
+      "description": "baseline, but the price must stay at 81c+ for 10 seconds before buying; 65c stop",
+      "backtest": true,
+      "overrides": {
+        "hold_seconds": 10,
+        "stop_loss_cents": 65
+      }
+    },
+    {
+      "name": "wait_model",
+      "description": "wait_10s, and the coin-price model must also be 90% sure",
+      "backtest": true,
+      "overrides": {
+        "hold_seconds": 10,
+        "stop_loss_cents": 65,
+        "model_min_prob": 0.9
+      }
+    },
+    {
+      "name": "calm_only",
+      "description": "baseline, but skips markets that swung more than 15c in the last minute; 65c stop",
+      "backtest": true,
+      "overrides": {
+        "calm_max_swing_cents": 15,
+        "stop_loss_cents": 65
+      }
+    },
+    {
+      "name": "wait_10s_nostop",
+      "description": "wait_10s with no stop loss (hold to the end)",
+      "backtest": true,
+      "overrides": {
+        "hold_seconds": 10,
+        "stop_loss_cents": 0
+      }
+    },
+    {
+      "name": "far_from_line",
+      "description": "baseline, but the coin must be well past the target for the time left; 65c stop",
+      "backtest": true,
+      "overrides": {
+        "min_line_distance": 2,
+        "stop_loss_cents": 65
       }
     }
   ]

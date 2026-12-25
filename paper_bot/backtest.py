@@ -1,46 +1,51 @@
 """
-Backtester: replays the second-by-second prices the bot recorded
-(data/prices/*.csv.gz) through many rule combinations at once.
+Backtester: replays the second-by-second prices the bot recorded (data/prices/*.csv.gz)
+through the strategies marked "backtest": true in config.json.
 
-Every combination trades the same recorded markets with a flat $100 per
-trade (fees included), so the results compare fairly.
+Each strategy starts with $1,000 and bets its normal share (10%) of the cash it has at that
+moment, in time order, so bets shrink after losses and money in open trades can't be used twice.
+Entries and exits use the same code as the live bot (signals.py).
 
-  python backtest.py                    everything (tables, honest check, model accuracy, times of day)
-  python backtest.py --top 40           show more rows
-  python backtest.py --series KXBTC15M  one coin only
-  python backtest.py --trades "<rule name from a table>"   list that rule's trades
+  python backtest.py                       results, early vs later markets, model accuracy
+  python backtest.py --series KXBTC15M     one coin only
+  python backtest.py --trades wait_10s     list one strategy's trades
+  python backtest.py --all                 the other live versions too (not lag, BTC-follow or limit orders)
 
-Tables:
-  Favorite   the original idea: buy the likely winner. stop / win (seconds left) /
-             cap / entry / hold (must stay qualified N s) / calm (skip if swung > N c
-             in the last minute) / model (only if the coin-price model agrees).
-  Slippage   the same entry with different exits (price stop, model stop, none) and
-             market vs limit entry.
-  Underdog   buy the cheap side in swingy markets; tp = 2x..8x or a fixed price.
-  Predict    the coin-price model picks the side when Kalshi's price looks wrong.
-  Lag        the coin just jumped and Kalshi hasn't caught up: hold, or scalp out.
-
-Honest check: picks the best rules using only the EARLIER 60% of markets,
-then shows how those same rules did on the LATER 40% they never saw.
+Two corrections, both measured on the live round 1 trades (Dec 21-24):
+  - Prices are saved once a second, but the live bot looks more often and catches quick dips in
+    between. DIP is the chance per second of such a hidden dip when the price is close to a limit.
+    Strategies it affects are replayed RUNS times and the middle result is shown.
+  - SLIP is how much worse real order-book fills were than the best listed price.
 """
 import argparse
-import bisect
 import csv
 import glob
 import gzip
 import math
 import os
+import random
 from collections import defaultdict
-from datetime import datetime
-from itertools import product
-from zoneinfo import ZoneInfo
 
 import bot
 import signals as sig
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-ET = ZoneInfo("America/New_York")
-FEE, STAKE, CUTOFF, COOLDOWN = 0.07, 100.0, 30, 10
+START, RUNS = 1000.0, 20
+
+
+def dip_chance(cents_away):
+    return 0.21 if cents_away < 2 else 0.063 if cents_away < 5 else 0.0
+
+
+HIDDEN_STOP_FILL = 1.7      # a stop hit between saved prices sold this far below the stop
+
+
+def buy_slip(price):
+    return 0.3 if price <= 5 else 0.22 if price <= 15 else 0.39 if price <= 50 else 0.09
+
+
+def sell_slip(price):
+    return 0.2 if price <= 50 else 0.08 if price <= 80 else 0.02
 
 
 def num(x):
@@ -49,7 +54,7 @@ def num(x):
 
 def load(prices_dir, series=None):
     """{ticker: (rows, result, info)}
-    rows = [(seconds_left, quote, model_p, spot)], most time left first."""
+    rows = [(seconds_left, quote, model_p, spot, target)], most time left first."""
     results = {}
     rpath = os.path.join(prices_dir, "results.csv")
     if os.path.exists(rpath):
@@ -68,7 +73,7 @@ def load(prices_dir, series=None):
                     ticks[r["ticker"]].append((
                         float(r["seconds_left"]),
                         {k: num(r[k]) for k in ("yes_bid", "yes_ask", "no_bid", "no_ask")},
-                        num(r.get("model_p")), num(r.get("spot"))))
+                        num(r.get("model_p")), num(r.get("spot")), num(r.get("target"))))
         except (EOFError, OSError):
             pass  # a run that was cancelled mid-write: keep what was read
     markets = {}
@@ -123,285 +128,119 @@ def model_p(row):
     return row[2] if len(row) > 2 else None
 
 
+
 # ----------------------------------------------------------------------------
-# Entry pickers: given rows[i], return a side or None
+# One strategy in one market
 # ----------------------------------------------------------------------------
 
-def favorite_picker(rule):
-    cfg = {"entry_threshold_cents": rule["entry"], "max_entry_price_cents": rule["cap"]}
-    hold, calm, need = rule.get("hold", 0), rule.get("calm"), rule.get("model")
-    state = {"since": None, "side": None}
+def info_at(rows, i, cfg, cache):
+    """What the live bot would have known at rows[i]."""
+    if i not in cache:
+        cache[i] = {"model_p": model_p(rows[i]), "swing": swing(rows, i), "line_z": None}
+    if cfg.get("min_line_distance") and cache[i]["line_z"] is None and len(rows[i]) > 4:
+        hist = [(-r[0], r[3]) for r in rows[max(0, i - 320):i + 1] if r[3]]
+        cache[i]["line_z"] = sig.line_distance(hist, rows[i][4], 0, -rows[i][0])
+    return cache[i]
 
-    def pick(rows, i):
+
+def simulate(rows, result, cfg, rng=None, cache=None, close=0.0):
+    """The trade this strategy makes in this market, or None. rng=None: no hidden-dip correction."""
+    cache = {} if cache is None else cache
+    held, i = {}, 0
+    window, cutoff = cfg["entry_window_seconds"], cfg["entry_cutoff_seconds"]
+    while i < len(rows) and rows[i][0] > window:
+        i += 1
+    side = None
+    while i < len(rows) and rows[i][0] > cutoff:
         secs, q = rows[i][0], rows[i][1]
-        ya, na = q.get("yes_ask"), q.get("no_ask")
-        if (ya is None or ya < rule["entry"]) and (na is None or na < rule["entry"]):
-            s = None   # fast path: nothing qualifies
-        else:
-            s, _ = bot.pick_entry(q, cfg)
-        if s != state["side"]:
-            state["since"], state["side"] = (secs, s) if s else (None, None)
-        if not s or state["since"] - secs < hold:
-            return None
-        if calm is not None and swing(rows, i) > calm:
-            return None
-        if need is not None:
-            p = model_p(rows[i])
-            if p is None or (p if s == "yes" else 1 - p) < need:
-                return None
-        return s
-    return pick
+        info = info_at(rows, i, cfg, cache)
+        side, _, stake = sig.decide(cfg, q, info, bot.pick_entry)
+        if rng and cfg.get("hold_seconds"):
+            raw = bot.pick_entry(q, cfg)[0]
+            if raw and rng.random() < dip_chance(q[f"{raw}_ask"] - cfg["entry_threshold_cents"]):
+                held.clear()                     # dipped out of range between two saved prices
+        if sig.extra_filter(cfg, held, "m", side, q, info, -secs, bot.pick_entry):
+            side = None
+        if side:
+            break
+        i += 1
+    if not side:
+        return None
+    entry, entry_secs = rows[i][1][f"{side}_ask"], rows[i][0]
+    pos, stop = {"side": side, "entry_cents": entry}, cfg.get("stop_loss_cents")
+    how, exit_px, exit_secs = None, None, -10     # settles about 10s after the close
+    for j in range(i + 1, len(rows)):
+        secs, q = rows[j][0], rows[j][1]
+        bid = q.get(f"{side}_bid")
+        ex = sig.exit_signal(cfg, pos, q, {"model_p": model_p(rows[j])}, entry_secs - secs)
+        if ex:
+            how, exit_px, exit_secs = ex[0], bid, secs
+        elif rng and stop and bid is not None and rng.random() < dip_chance(bid - stop):
+            how, exit_px, exit_secs = "stop_loss", stop - HIDDEN_STOP_FILL, secs
+        if how:
+            break
+    if how is None:
+        won = result == side
+        how, exit_px = ("settled_win", 100) if won else ("settled_loss", 0)
+    return {"side": side, "entry": entry, "exit": exit_px, "how": how, "secs_left": entry_secs,
+            "stake": stake, "opened": close - entry_secs, "closed": close - exit_secs}
 
 
-def underdog_picker(rule):
-    def pick(rows, i):
-        q = rows[i][1]
-        if swing(rows, i) < rule["swing"]:
-            return None
-        cheap = [(q[f"{s}_ask"], s) for s in ("yes", "no")
-                 if q.get(f"{s}_ask") is not None and 3 <= q[f"{s}_ask"] <= rule["max"]]
-        return min(cheap)[1] if cheap else None
-    return pick
+# ----------------------------------------------------------------------------
+# The account: every trade in time order from one balance
+# ----------------------------------------------------------------------------
 
-
-def predict_picker(rule):
-    def pick(rows, i):
-        q, p = rows[i][1], model_p(rows[i])
-        if p is None:
-            return None
-        best = None
-        for s in ("yes", "no"):
-            ask, sp = q.get(f"{s}_ask"), (p if s == "yes" else 1 - p)
-            if ask is None or not (50 <= ask <= 95):
+def replay(trades, cfg, start=START):
+    """Bets `stake` of the cash left at that moment. Fills in each trade's pnl and bet size."""
+    events = sorted([(t["opened"], 1, k) for k, t in enumerate(trades)]
+                    + [(t["closed"], 0, k) for k, t in enumerate(trades)])
+    cash = peak = start
+    fee, open_, done, drop = cfg["taker_fee_rate"], {}, [], 0.0
+    for _, opening, k in events:
+        t = trades[k]
+        if opening:
+            px = min(99, t["entry"] + buy_slip(t["entry"]))
+            n = bot.contracts_for(cash, t["stake"], px)
+            if n < 1:
                 continue
-            edge = sp * 100 - ask
-            if sp >= rule["prob"] and edge >= rule["edge"] and (not best or edge > best[0]):
-                best = (edge, s)
-        return best[1] if best else None
-    return pick
+            cost = n * px / 100 + bot.taker_fee(n, px, fee)
+            cash -= cost
+            open_[k] = (n, cost)
+        elif k in open_:
+            n, cost = open_.pop(k)
+            if t["how"].startswith("settled"):
+                got = n * t["exit"] / 100
+            else:
+                px = max(1, t["exit"] - sell_slip(t["exit"]))
+                got = n * px / 100 - bot.taker_fee(n, px, fee)
+            cash += got
+            done.append(dict(t, pnl=got - cost, bet=cost, balance=cash))
+            worth = cash + sum(c for _, c in open_.values())
+            peak = max(peak, worth)
+            drop = max(drop, (peak - worth) / peak)
+    return {"end": cash, "trades": done, "drop": 100 * drop,
+            "win": 100 * sum(t["pnl"] > 0 for t in done) / len(done) if done else 0.0}
 
 
-_JUMPZ = {}
-
-
-def jump_at(rows, i):
-    """Coin-price jump score at rows[i] (worked out once per market, shared by all rules)."""
-    arr = _JUMPZ.setdefault(id(rows), {})
-    if i not in arr:
-        if len(rows[i]) < 4 or rows[i][3] is None:
-            arr[i] = None
-        else:
-            hist = [(-r[0], r[3]) for r in rows[max(0, i - 130):i + 1] if len(r) > 3 and r[3]]
-            arr[i] = sig.jump_z(hist, -rows[i][0])
-    return arr[i]
-
-
-def lag_picker(rule):
-    def pick(rows, i):
-        if model_p(rows[i]) is None:
-            return None
-        z = jump_at(rows, i)
-        if z is None or abs(z) < rule["z"]:
-            return None
-        side = "yes" if z > 0 else "no"
-        p = model_p(rows[i])
-        sp = p if side == "yes" else 1 - p
-        ask = rows[i][1].get(f"{side}_ask")
-        if ask is None or not (10 <= ask <= 90) or sp * 100 - ask < rule["gap"]:
-            return None
-        return side
-    return pick
-
-
-# ----------------------------------------------------------------------------
-# Simulation
-# ----------------------------------------------------------------------------
-
-def exit_cfg(rule):
-    tp = rule.get("tp")
-    return {"stop_loss_cents": rule.get("stop") or 0,
-            "take_profit_multiple": tp if isinstance(tp, (int, float)) else None,
-            "take_profit_cents": float(tp[:-1]) if isinstance(tp, str) else None,
-            "scalp_target_cents": rule.get("scalp"), "scalp_stop_cents": rule.get("scalp"),
-            "scalp_max_hold_seconds": rule.get("scalp_hold"),
-            "model_stop_prob": rule.get("model_stop")}
-
-
-def simulate_all(rows, result, rule, pick=None):
-    """Every trade a rule makes in one market (scalping rules can trade more than once)."""
-    pick = pick or favorite_picker(rule)
-    xcfg = exit_cfg(rule)
-    max_n, limit = int(rule.get("multi", 1)), rule.get("limit")
-    secs_desc = [-r[0] for r in rows]
-    i = bisect.bisect_left(secs_desc, -rule["window"])   # first row inside the window
-    trades = []
-    while i < len(rows) and len(trades) < max_n:
-        entry_i = side = None
-        while i < len(rows):
-            if CUTOFF < rows[i][0] <= rule["window"]:
-                s = pick(rows, i)
-                if s:
-                    entry_i, side = i, s
-                    break
-            i += 1
-        if entry_i is None:
-            break
-        ask = rows[entry_i][1][f"{side}_ask"]
-        fee_rate = FEE
-        if limit:   # resting order `limit` cents under the ask: fills only if a seller comes down
-            want, j, filled = max(1, ask - limit), entry_i + 1, None
-            while j < len(rows) and rows[entry_i][0] - rows[j][0] <= 15 and rows[j][0] > CUTOFF:
-                a = rows[j][1].get(f"{side}_ask")
-                if a is not None and a <= want:
-                    filled = j
-                    break
-                j += 1
-            if filled is None:
-                break   # one try per market, like the live bot
-            entry_i, ask, fee_rate = filled, want, 0.0175
-        n = math.floor(STAKE / (ask / 100))
-        if n < 1:
-            break
-        cost = n * ask / 100 + bot.taker_fee(n, ask, fee_rate)
-        pos = {"side": side, "entry_cents": ask}
-        exit_how = exit_px = None
-        exit_fee, exit_i = 0.0, len(rows)
-        for j in range(entry_i + 1, len(rows)):
-            r = rows[j]
-            ex = sig.exit_signal(xcfg, pos, r[1], {"model_p": model_p(r)}, rows[entry_i][0] - r[0])
-            if ex:
-                exit_how, exit_px, exit_i = ex[0], r[1][f"{side}_bid"], j
-                exit_fee = bot.taker_fee(n, exit_px, FEE)
-                break
-        if exit_how is None:
-            won = result == side
-            exit_how, exit_px = ("settled_win" if won else "settled_loss"), (100 if won else 0)
-        pnl = n * exit_px / 100 - exit_fee - cost
-        trades.append({"side": side, "secs_left": rows[entry_i][0], "entry": ask, "exit": exit_px,
-                       "how": exit_how, "pnl": round(pnl, 2)})
-        # continue after the exit (+ cooldown) for multi-trade rules
-        i = exit_i
-        while i < len(rows) and rows[exit_i][0] - rows[i][0] < COOLDOWN:
-            i += 1
-    return trades
-
-
-def simulate(rows, result, rule, pick=None, **_):
-    t = simulate_all(rows, result, dict(rule, multi=1), pick)
-    return t[0] if t else None
-
-
-# ----------------------------------------------------------------------------
-# Rule names
-# ----------------------------------------------------------------------------
-
-def tp_name(tp):
-    return "none" if tp is None else (tp if isinstance(tp, str) else f"{tp:g}x")
-
-
-def fav_name(r):
-    stop = "nostop" if r["stop"] is None else f"stop{r['stop']:g}"
-    name = f"{stop} win{r['window']} cap{r['cap']:g} entry{r['entry']:g}"
-    if r.get("hold"):
-        name += f" hold{r['hold']:g}"
-    if r.get("calm") is not None:
-        name += f" calm{r['calm']:g}"
-    if r.get("model") is not None:
-        name += f" model{r['model']:g}"
-    return name
-
-
-def slip_name(r):
-    ex = (f"modelstop{r['model_stop']:g}" if r.get("model_stop")
-          else ("nostop" if r["stop"] is None else f"stop{r['stop']:g}"))
-    return f"entry81 cap95 win180 {ex} {'limit-' + format(r['limit'], 'g') + 'c' if r.get('limit') else 'market'}"
-
-
-def dog_name(r):
-    return f"underdog max{r['max']:g} swing{r['swing']:g} tp{tp_name(r['tp'])}"
-
-
-def pred_name(r):
-    return f"predict prob{r['prob']:g} edge{r['edge']:g}"
-
-
-def lag_name(r):
-    ex = f"scalp{r['scalp']:g}c/{r['scalp_hold']:g}s x{r['multi']:g}" if r.get("scalp") else "hold"
-    return f"lag z{r['z']:g} gap{r['gap']:g} {ex}"
-
-
-def parse_list(s, allow_none=False):
+def run_strategy(markets, cfg, keep=lambda info: True, caches=None):
+    """Middle result over RUNS replays (one is enough if hidden dips can't matter)."""
+    random_dips = bool(cfg.get("stop_loss_cents") or cfg.get("hold_seconds"))
+    caches = defaultdict(dict) if caches is None else caches
     out = []
-    for x in s.split(","):
-        x = x.strip().lower()
-        out.append(None if allow_none and x in ("none", "no") else float(x))
-    return out
-
-
-def parse_tps(s):
-    out = []
-    for x in s.split(","):
-        x = x.strip().lower()
-        out.append(None if x in ("none", "no") else (x if x.endswith("c") else float(x)))
-    return out
-
-
-# ----------------------------------------------------------------------------
-# Reports
-# ----------------------------------------------------------------------------
-
-def run_rules(markets, rules, name_fn, picker_fn):
-    out = []
-    for r in rules:
+    for run in range(RUNS if random_dips else 1):
+        rng = random.Random(run) if random_dips else None
         trades = []
-        for t, (rows, res, info) in markets.items():
-            for tr in simulate_all(rows, res, r, picker_fn(r)):
-                tr.update(ticker=t, **info)
-                trades.append(tr)
-        out.append((name_fn(r), trades))
-    return out
-
-
-def summarize(name, trades):
-    wins = [t for t in trades if t["pnl"] > 0]
-    losses = [t for t in trades if t["pnl"] <= 0]
-    return {"name": name, "trades": len(trades),
-            "win": 100 * len(wins) / len(trades) if trades else 0,
-            "exits": sum(not t["how"].startswith("settled") for t in trades),
-            "pnl": sum(t["pnl"] for t in trades),
-            "avg_win": sum(t["pnl"] for t in wins) / len(wins) if wins else 0,
-            "avg_loss": sum(t["pnl"] for t in losses) / len(losses) if losses else 0}
-
-
-def print_table(title, results, top):
-    rows = sorted((summarize(n, t) for n, t in results), key=lambda x: -x["pnl"])
-    print(f"\n=== {title} ===")
-    print(f"{'rules':<52}{'trades':>7}{'win %':>7}{'sold':>6}{'P&L':>10}{'avg win':>9}{'avg loss':>10}")
-    for x in rows[:top]:
-        print(f"{x['name']:<52}{x['trades']:>7}{x['win']:>6.0f}%{x['exits']:>6}"
-              f"{x['pnl']:>+10.2f}{x['avg_win']:>+9.2f}{x['avg_loss']:>+10.2f}")
-    if len(rows) > top:
-        print(f"... {len(rows) - top} more")
-    return rows[0]["name"] if rows and rows[0]["trades"] else None
-
-
-def honest_check(results_by_table, split):
-    """Choose winners on early markets only, then grade them on later ones."""
-    print("\n=== HONEST CHECK: best rules picked on the earlier 60% of markets, "
-          "graded on the later 40% they never saw ===")
-    print(f"{'rules':<52}{'early P&L':>11}{'later trades':>14}{'later win %':>13}{'later P&L':>11}")
-    for title, results in results_by_table:
-        scored = []
-        for name, trades in results:
-            early = [t for t in trades if t["close_time"] < split]
-            later = [t for t in trades if t["close_time"] >= split]
-            scored.append((sum(t["pnl"] for t in early), name, later))
-        scored.sort(key=lambda x: -x[0])
-        print(f"-- {title}")
-        for e, name, later in scored[:5]:
-            w = 100 * sum(t["pnl"] > 0 for t in later) / len(later) if later else 0
-            print(f"{name:<52}{e:>+11.2f}{len(later):>14}{w:>12.0f}%{sum(t['pnl'] for t in later):>+11.2f}")
-    print("If 'later P&L' is much worse than 'early P&L', the early result was mostly luck.")
+        for t, (rows, result, info) in markets.items():
+            if not keep(info):
+                continue
+            close = bot.parse_time(info["close_time"])
+            if sig.in_skip_window(close, cfg.get("skip_times_et")):
+                continue
+            tr = simulate(rows, result, cfg, rng, caches[t], close.timestamp())
+            if tr:
+                trades.append(dict(tr, ticker=t, **info))
+        out.append(replay(trades, cfg))
+    return sorted(out, key=lambda r: r["end"])[len(out) // 2]
 
 
 def calibration(markets):
@@ -432,127 +271,53 @@ def calibration(markets):
           + ("The model beats Kalshi's price." if bm < bk else "Kalshi's price is still more accurate."))
 
 
-def breakdown(title, trades):
-    """P&L by hour of day (New York time) and by coin."""
-    if not trades:
-        return
-    by_hour, by_coin = defaultdict(list), defaultdict(list)
-    for t in trades:
-        ct = bot.parse_time(t.get("close_time"))
-        if ct:
-            by_hour[ct.astimezone(ET).hour].append(t)
-        by_coin[t.get("series", "?")].append(t)
-    print(f"\n--- {title}: by time of day (New York) ---")
-    print(f"{'hour':<10}{'trades':>7}{'win %':>7}{'P&L':>10}")
-    for h in sorted(by_hour):
-        ts = by_hour[h]
-        w = sum(x["pnl"] > 0 for x in ts)
-        label = datetime(2000, 1, 1, h).strftime("%I%p").lstrip("0")
-        print(f"{label:<10}{len(ts):>7}{100*w/len(ts):>6.0f}%{sum(x['pnl'] for x in ts):>+10.2f}")
-    print(f"--- {title}: by coin ---")
-    for c, ts in sorted(by_coin.items()):
-        w = sum(x["pnl"] > 0 for x in ts)
-        print(f"{c:<10}{len(ts):>7}{100*w/len(ts):>6.0f}%{sum(x['pnl'] for x in ts):>+10.2f}")
-
-
-def market_hours(markets):
-    """How many recorded markets per hour ever offered a side at 81-95c in the last 3 min."""
-    tot, qual = defaultdict(int), defaultdict(int)
-    cfg = {"entry_threshold_cents": 81, "max_entry_price_cents": 95}
-    for rows, res, info in markets.values():
-        ct = bot.parse_time(info.get("close_time"))
-        if not ct:
-            continue
-        h = ct.astimezone(ET).hour
-        tot[h] += 1
-        if any(30 < r[0] <= 180 and bot.pick_entry(r[1], cfg)[0] for r in rows):
-            qual[h] += 1
-    print("\n--- Markets per hour that gave a trade chance (81-95c in the last 3 min) ---")
-    for h in sorted(tot):
-        label = datetime(2000, 1, 1, h).strftime("%I%p").lstrip("0")
-        print(f"{label:<10}{qual[h]:>4} of {tot[h]:<4}")
-
 
 def main():
     ap = argparse.ArgumentParser(description="Backtest on recorded Kalshi prices")
-    ap.add_argument("--stops", default="none,65,70,75")
-    ap.add_argument("--windows", default="180,90,60")
-    ap.add_argument("--caps", default="90,95")
-    ap.add_argument("--entries", default="81,85")
-    ap.add_argument("--holds", default="0,10")
-    ap.add_argument("--calms", default="none,15")
-    ap.add_argument("--models", default="none,0.9")
-    ap.add_argument("--dog-max", default="10,15")
-    ap.add_argument("--dog-swing", default="20,30")
-    ap.add_argument("--dog-tp", default="none,2,3,4,5,6,8,50c,80c",
-                    help="take profit: a multiple (3 = 3x entry) or a price (50c)")
-    ap.add_argument("--pred-prob", default="0.75,0.85")
-    ap.add_argument("--pred-edge", default="5,10")
     ap.add_argument("--series", help="only these coins, e.g. KXBTC15M,KXETH15M")
-    ap.add_argument("--top", type=int, default=10)
-    ap.add_argument("--trades", help="list every trade for one rule name")
+    ap.add_argument("--trades", help="list every trade for one strategy")
+    ap.add_argument("--all", action="store_true", help="the other live versions too")
+    ap.add_argument("--top", type=int, default=99, help="show only the best N")
     ap.add_argument("--data", default=os.path.join(HERE, "data", "prices"))
     a = ap.parse_args()
 
+    base = bot.load_config()
+    marked = {s["name"] for s in base["strategies"] if s.get("backtest")}
+    cfgs = [c for c in bot.build_strategies(base) if a.all or c["name"] in marked or c["name"] == a.trades]
+    # not supported here: lag and BTC-follow versions, resting limit orders
+    cfgs = [c for c in cfgs if c["mode"] in ("favorite", "predict", "underdog") and not c["limit_improve_cents"]]
     markets = load(a.data, a.series.split(",") if a.series else None)
     if not markets:
         print("No recorded markets with results yet. Let the bot run for a while first.")
         return
-    has_model = any(model_p(r) is not None for rows, _, _ in markets.values() for r in rows)
-    print(f"\nReplaying {len(markets)} markets, $100 per trade, fees included"
-          + ("" if has_model else "  (no coin-price data recorded yet: model rules skipped)"))
-
-    models = parse_list(a.models, True) if has_model else [None]
-    fav = [{"stop": s, "window": int(w), "cap": c, "entry": e, "hold": h, "calm": cm, "model": md}
-           for s, w, c, e, h, cm, md in product(
-               parse_list(a.stops, True), parse_list(a.windows), parse_list(a.caps),
-               parse_list(a.entries), parse_list(a.holds), parse_list(a.calms, True), models)]
-    slip = [{"stop": st, "model_stop": ms, "limit": lim, "window": 180, "cap": 95, "entry": 81}
-            for (st, ms), lim in product(
-                [(70, None), (75, None), (None, None)] + ([(None, 0.6), (None, 0.7)] if has_model else []),
-                [None, 2])]
-    dog = [{"max": m, "swing": s, "tp": tp, "window": 180, "stop": None}
-           for m, s, tp in product(parse_list(a.dog_max), parse_list(a.dog_swing), parse_tps(a.dog_tp))]
-    pred = [{"prob": p, "edge": e, "window": 180, "stop": None}
-            for p, e in product(parse_list(a.pred_prob), parse_list(a.pred_edge))] if has_model else []
-    lag = [{"z": z, "gap": g, "window": 840, "stop": None, **ex}
-           for z, g, ex in product((3, 4), (5, 8),
-                                   ({}, {"scalp": 6, "scalp_hold": 30, "multi": 5},
-                                    {"scalp": 4, "scalp_hold": 20, "multi": 5}))] if has_model else []
-
-    tables = [
-        ("Favorite strategies (buy the likely winner)", run_rules(markets, fav, fav_name, favorite_picker)),
-        ("Slippage tools (same entry, different exits / limit orders)", run_rules(markets, slip, slip_name, favorite_picker)),
-        ("Underdog strategies (cheap side in swingy markets)", run_rules(markets, dog, dog_name, underdog_picker)),
-    ]
-    if pred:
-        tables.append(("Predict strategies (model picks the side)", run_rules(markets, pred, pred_name, predict_picker)))
-    if lag:
-        tables.append(("Lag strategies (coin jumped, Kalshi hasn't caught up)", run_rules(markets, lag, lag_name, lag_picker)))
-
+    caches = defaultdict(dict)
     if a.trades:
-        for _, results in tables:
-            for n, trades in results:
-                if n == a.trades.strip():
-                    print(f"\n{'close (UTC)':<22}{'coin':<10}{'secs':>5} {'side':>4} {'entry':>6} {'exit':>6} {'how':<14} {'P&L':>8}")
-                    for t in trades:
-                        print(f"{t['close_time']:<22}{t['series']:<10}{t['secs_left']:>5.0f} {t['side']:>4} "
-                              f"{t['entry']:>6g} {t['exit']:>6g} {t['how']:<14} {t['pnl']:>+8.2f}")
+        for c in cfgs:
+            if c["name"] == a.trades:
+                print(f"\n{'close (UTC)':<22}{'coin':<10}{'secs':>5}{'side':>5}{'entry':>7}{'exit':>7} {'how':<14}{'bet':>9}{'P&L':>9}{'balance':>10}")
+                for t in run_strategy(markets, c, caches=caches)["trades"]:
+                    print(f"{t['close_time']:<22}{t['series']:<10}{t['secs_left']:>5.0f}{t['side']:>5}{t['entry']:>7g}"
+                          f"{t['exit']:>7g} {t['how']:<14}{t['bet']:>9.2f}{t['pnl']:>+9.2f}{t['balance']:>10.2f}")
         return
 
-    bests = [(print_table(title, res, a.top), res) for title, res in tables]
-
-    closes = sorted(info["close_time"] for _, _, info in markets.values())
-    if len(closes) >= 20:
-        honest_check(tables, closes[int(len(closes) * 0.6)])
-    else:
-        print("\n(Honest check needs at least 20 markets.)")
+    closes = sorted({info["close_time"] for _, _, info in markets.values()})
+    split = closes[int(len(closes) * 0.6)]
+    rows = []
+    for c in cfgs:
+        rows.append((c["name"], run_strategy(markets, c, caches=caches),
+                     run_strategy(markets, c, lambda i: i["close_time"] < split, caches),
+                     run_strategy(markets, c, lambda i: i["close_time"] >= split, caches)))
+    rows.sort(key=lambda r: -r[1]["end"])
+    print(f"\n=== BACKTEST: {len(markets)} recorded markets, ${START:,.0f} start, bets are a share of the balance, fees included ===")
+    print(f"{'strategy':<18}{'trades':>7}{'win %':>7}{'end balance':>13}{'biggest drop':>14}{'early 60%':>11}{'later 40%':>11}")
+    for name, r, early, later in rows[:a.top]:
+        print(f"{name:<18}{len(r['trades']):>7}{r['win']:>6.0f}%{r['end']:>13,.2f}{r['drop']:>13.0f}%"
+              f"{early['end']:>11,.0f}{later['end']:>11,.0f}")
+    print("early / later: the same strategy starting from $1,000 on only the first 60% or last 40% of the time.")
+    print("Honest check: these strategies were picked using the Dec 21-24 markets, so only markets recorded")
+    print("after that are a fair test. Even corrected, this tends to come out higher than live trading.")
     calibration(markets)
-    market_hours(markets)
-    for best, res in bests:
-        if best:
-            breakdown(f"Best: {best}", dict(res)[best])
-    print("\nSmall samples lie: trust a result only after a few hundred markets.\n")
+    print()
 
 
 if __name__ == "__main__":

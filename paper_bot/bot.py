@@ -692,6 +692,7 @@ class Bot:
         self.pending = {}     # ticker -> resting limit order
         self.no_live = 0      # times this strategy waited because prices weren't live
         self.last_exit = {}   # ticker -> epoch of last sale (scalp cooldown)
+        self.held = {}        # ticker -> how long the price has qualified (hold_seconds)
         self.name = cfg.get("name", "main")
 
     def say(self, msg):
@@ -850,6 +851,9 @@ class Bot:
         q = quote(m)
         info = self.state.info(ticker) if self.state else {}
         side, reason, stake = sig.decide(cfg, q, info, pick_entry)
+        blocked = sig.extra_filter(cfg, self.held, ticker, side, q, info, now.timestamp(), pick_entry)
+        if blocked:
+            side, reason = None, f"{reason}; {blocked}"
         if side:
             # re-fetch this market right before buying so the price is fresh
             fresh = self.data.market(ticker)
@@ -988,6 +992,8 @@ class PriceRecorder:
                     mid = (yb + ya) / 2 if yb is not None and ya is not None else (ya or yb)
                     st["mids"].append((ep, mid))
                     st["model_p"] = p
+                    st["line_z"] = (sig.line_distance(self.feed.history(coin), target, close.timestamp(), ep)
+                                    if spot is not None else None)
                     st["is_btc"] = series == "KXBTC15M"
                     if self.feed and spot is not None:
                         z = sig.jump_z(self.feed.history(coin), ep)
@@ -1028,6 +1034,7 @@ class PriceRecorder:
         mids = [(t, x) for t, x in st["mids"] if x is not None]
         then = [x for t, x in mids if t <= now - 5]
         return {"model_p": st.get("model_p"),
+                "line_z": st.get("line_z"),
                 "swing": sig.swing(st["mids"], now),
                 "jump_z": st.get("jump_z"),
                 "btc_jump_z": self.coin_z.get("BTC"),

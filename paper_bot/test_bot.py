@@ -201,7 +201,8 @@ class StrategyTests(unittest.TestCase):
         self.assertTrue({"baseline", "no_stop", "max_90", "last_90s", "last_90s_nostop", "btc_confirm",
                          "btc_predict", "smart_size", "underdog", "underdog_tp2x", "underdog_tp3x", "underdog_tp4x",
                          "underdog_tp5x", "underdog_tp6x", "underdog_tp8x", "underdog_tp50c", "underdog_tp80c",
-                         "underdog_small"} <= set(self.cfgs))
+                         "underdog_small", "wait_10s", "wait_model", "calm_only",
+                         "wait_10s_nostop", "far_from_line"} <= set(self.cfgs))
         self.assertEqual(len({c["data_dir"] for c in self.cfgs.values()}), len(self.cfgs))
         self.assertEqual(self.cfgs["baseline"]["max_entry_price_cents"], 95)
         self.assertEqual(self.cfgs["max_90"]["max_entry_price_cents"], 90)
@@ -213,7 +214,7 @@ class StrategyTests(unittest.TestCase):
         self.step_all()
         held = {n for n, b in self.bots.items() if b.acct.s["positions"]}
         # no coin-price data in this test, so model/underdog versions don't buy
-        self.assertEqual(held, {"baseline", "no_stop", "smart_size", "model_stop", "avoid_news"})
+        self.assertEqual(held, {"baseline", "no_stop", "smart_size", "model_stop", "avoid_news", "calm_only"})
         self.bots = {n: self.bots[n] for n in ("baseline", "no_stop", "max_90", "last_90s")}
         # price crashes to 50: baseline stops out, no_stop keeps holding
         self.at(120)
@@ -276,12 +277,26 @@ class RecorderAndBacktestTests(unittest.TestCase):
         self.assertEqual(len(markets), 1)
         rows, result, info = markets["KXBTC15M-TEST"]
         self.assertEqual((len(rows), result), (6, "yes"))
-        stop70 = backtest.simulate(rows, result, {"stop": 70, "window": 180, "cap": 95, "entry": 81})
+        cfgs = {c["name"]: c for c in bot.build_strategies(self.base)}
+        stop70 = backtest.simulate(rows, result, cfgs["baseline"])
         self.assertEqual((stop70["entry"], stop70["how"], stop70["exit"]), (90, "stop_loss", 60))
-        nostop = backtest.simulate(rows, result, {"stop": None, "window": 180, "cap": 95, "entry": 81})
-        self.assertEqual(nostop["how"], "settled_win")
-        late = backtest.simulate(rows, result, {"stop": 70, "window": 90, "cap": 95, "entry": 81})
+        self.assertEqual(backtest.simulate(rows, result, cfgs["no_stop"])["how"], "settled_win")
+        late = backtest.simulate(rows, result, cfgs["last_90s"])
         self.assertEqual((late["entry"], late["how"]), (92, "settled_win"))
+
+    def test_replay_bets_a_share_of_the_balance(self):
+        import backtest
+        cfg = {"taker_fee_rate": 0.07}
+        win = {"entry": 90, "exit": 100, "how": "settled_win", "stake": 0.1}
+        loss = {"entry": 90, "exit": 0, "how": "settled_loss", "stake": 0.1}
+        r = backtest.replay([dict(loss, opened=0, closed=10), dict(win, opened=20, closed=30)], cfg)
+        first, second = r["trades"]
+        self.assertAlmostEqual(first["bet"], 100, delta=2)
+        self.assertAlmostEqual(second["bet"], 90, delta=2)          # 10% of the $900 left
+        self.assertAlmostEqual(r["end"], 1000 + first["pnl"] + second["pnl"])
+        # money in an open trade can't be bet again
+        r = backtest.replay([dict(win, opened=0, closed=30), dict(win, opened=5, closed=30)], cfg)
+        self.assertLess(r["trades"][1]["bet"], 91)
 
 
 class FilterTests(unittest.TestCase):
@@ -290,21 +305,59 @@ class FilterTests(unittest.TestCase):
         return [(secs, {"yes_ask": a, "yes_bid": a - 1, "no_ask": 101 - a, "no_bid": 100 - a})
                 for secs, a in path]
 
+    def cfg(self, name):
+        with open(os.path.join(bot.HERE, "config.json")) as f:
+            return {c["name"]: c for c in bot.build_strategies(dict(json.load(f), data_dir="unused"))}[name]
+
     def test_hold_skips_spike(self):
         import backtest
         rows = self.rows([(150, 70), (149, 85), (148, 70)] + [(s, 70) for s in range(147, 100, -1)]
                          + [(s, 88) for s in range(100, 80, -1)])
-        r = {"stop": None, "window": 180, "cap": 95, "entry": 81}
-        self.assertEqual(backtest.simulate(rows, "yes", dict(r, hold=0))["secs_left"], 149)
-        self.assertEqual(backtest.simulate(rows, "yes", dict(r, hold=10))["secs_left"], 90)
+        self.assertEqual(backtest.simulate(rows, "yes", self.cfg("no_stop"))["secs_left"], 149)
+        self.assertEqual(backtest.simulate(rows, "yes", self.cfg("wait_10s_nostop"))["secs_left"], 90)
 
     def test_calm_skips_swingy(self):
         import backtest
         swingy = self.rows([(s, 40 if s % 20 < 10 else 90) for s in range(200, 30, -1)])
         steady = self.rows([(s, 90) for s in range(200, 30, -1)])
-        r = {"stop": None, "window": 180, "cap": 95, "entry": 81, "calm": 15}
-        self.assertIsNone(backtest.simulate(swingy, "yes", r))
-        self.assertIsNotNone(backtest.simulate(steady, "yes", r))
+        self.assertIsNone(backtest.simulate(swingy, "yes", self.cfg("calm_only")))
+        self.assertIsNotNone(backtest.simulate(steady, "yes", self.cfg("calm_only")))
+
+    def test_hold_restarts_after_losing_sight_or_changing_side(self):
+        import signals as sig
+        cfg, held = self.cfg("wait_10s"), {}
+        yes = {"yes_ask": 88, "yes_bid": 87, "no_ask": 13, "no_bid": 12}
+        no = {"yes_ask": 13, "yes_bid": 12, "no_ask": 88, "no_bid": 87}
+
+        def ok(t, side, q):
+            return sig.extra_filter(cfg, held, "T", side, q, {}, t, bot.pick_entry) is None
+        self.assertFalse(any(ok(t, "yes", yes) for t in range(10)))
+        self.assertTrue(ok(10, "yes", yes))
+        self.assertFalse(ok(11, "no", no))                       # other side: start over
+        self.assertFalse(any(ok(t, "no", no) for t in range(12, 20)))
+        self.assertFalse(ok(25, "no", no))                       # 6s without live prices: start over
+
+    def test_far_from_line(self):
+        import signals as sig
+        cfg = self.cfg("far_from_line")
+        q = {"yes_ask": 88, "yes_bid": 87, "no_ask": 13, "no_bid": 12}
+
+        def ok(z, side="yes"):
+            return sig.extra_filter(cfg, {}, "T", side, q, {"line_z": z}, 0, bot.pick_entry) is None
+        self.assertTrue(ok(2.5))
+        self.assertFalse(ok(1.5))
+        self.assertFalse(ok(None))
+        self.assertTrue(ok(-2.5, "no"))
+        hist = [(t, 100 + 0.01 * (t % 2)) for t in range(60)]
+        self.assertGreater(sig.line_distance(hist, 99, 160, 60), 2)
+        self.assertLess(sig.line_distance(hist, 101, 160, 60), -2)
+        self.assertIsNone(sig.line_distance(hist[:5], 99, 160, 60))
+
+    def test_only_the_profitable_strategies_are_backtested(self):
+        with open(os.path.join(bot.HERE, "config.json")) as f:
+            marked = {s["name"] for s in json.load(f)["strategies"] if s.get("backtest")}
+        self.assertEqual(marked, {"wait_10s", "wait_model", "btc_predict", "calm_only",
+                                  "wait_10s_nostop", "far_from_line"})
 
     def test_pauses_off_when_zero(self):
         tmp = tempfile.mkdtemp()
@@ -816,17 +869,6 @@ class DualScoreTests(unittest.TestCase):
 
 
 class TakeProfitTests(unittest.TestCase):
-    def test_backtest_fixed_price_tp(self):
-        import backtest
-        rows = [(s, {"yes_ask": 95, "yes_bid": 94, "no_ask": 6, "no_bid": 5}) for s in range(180, 120, -1)]
-        rows[0] = (181, {"yes_ask": 50, "yes_bid": 49, "no_ask": 51, "no_bid": 50})   # swing in history
-        rows += [(s, {"yes_ask": 45, "yes_bid": 44, "no_ask": 56, "no_bid": 55}) for s in range(120, 60, -1)]
-        r = {"max": 15, "swing": 20, "window": 180, "stop": None}
-        t50 = backtest.simulate(rows, "yes", dict(r, tp="50c"), backtest.underdog_picker(r))
-        self.assertEqual((t50["side"], t50["how"], t50["exit"]), ("no", "take_profit", 55))
-        t10x = backtest.simulate(rows, "yes", dict(r, tp=10), backtest.underdog_picker(r))   # 6c x10 = 60c, never reached
-        self.assertEqual(t10x["how"], "settled_loss")
-
     def test_underdog_take_profit(self):
         tmp = tempfile.mkdtemp()
         cfg = make_cfg(tmp)

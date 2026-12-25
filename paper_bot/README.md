@@ -2,7 +2,7 @@
 
 Paper money only. The bot reads Kalshi's public market data and live coin prices from Coinbase (no API key, no account needed) and keeps pretend balances. It never sends real orders.
 
-## 24 versions tested side by side
+## 29 versions tested side by side
 
 Each version has its own $1,000 paper balance and its own folder in `data/`. They all trade the Bitcoin, Ethereum and Solana 15-min markets at the same time.
 
@@ -20,6 +20,16 @@ Each version has its own $1,000 paper balance and its own folder in `data/`. The
 | `model_stop` | baseline, but sells when the coin-price model drops below 60%, before Kalshi's price crashes, instead of using the 70c stop |
 | `avoid_news` | baseline, but skips weekday news and market-open times (8:20-8:50, 9:20-9:50, 1:50-2:20, 3:50-4:10 New York) |
 | `limit_entry` | baseline, but places a limit order 2c below the asking price (cheaper, with a lower fee) and cancels it if it isn't filled in 15s |
+
+**Added Dec 24** (ended above $1,000 in the backtest)
+
+| Version | What it does |
+|---|---|
+| `wait_10s` | baseline, but the price must stay at 81-95c for 10 seconds before buying, with a 65c stop |
+| `wait_model` | `wait_10s`, and the coin-price model must also give that side 90%+ |
+| `wait_10s_nostop` | `wait_10s` with no stop loss |
+| `calm_only` | baseline, but skips markets that swung more than 15c in the last minute, with a 65c stop |
+| `far_from_line` | baseline, but the coin must be well past the target for the time left, with a 65c stop (very few trades) |
 
 **Model and speed strategies**
 
@@ -82,7 +92,7 @@ Every trade is scored two ways:
 - **P&L real**: filled through Kalshi's actual order book, level by level. This is what really trades. Balances use this.
 - **P&L simple**: the same trade with every fill at the best listed price, as if the order book were endless.
 
-The comparison table shows both side by side, plus the difference (**slippage**). Each trade in `trades.csv` also has `ideal_entry`, `ideal_exit` and `pnl_simple`. Backtests use simple fills, since recorded prices only have the best price.
+The comparison table shows both side by side, plus the difference (**slippage**). Each trade in `trades.csv` also has `ideal_entry`, `ideal_exit` and `pnl_simple`. Backtests add the average slippage measured live, since recorded prices only have the best price.
 
 ## Slippage: how the bot measures it and cuts it
 
@@ -95,21 +105,17 @@ The comparison table shows both side by side, plus the difference (**slippage**)
 
 While it runs, the bot records every 15-min market (all 3 coins) once a second: Kalshi's prices, the live coin price, the target, and the model's odds. Files are `data/prices/prices_*.csv.gz`, and how each market ended goes in `data/prices/results.csv`. Recording continues even when every version is paused.
 
-`python backtest.py` replays all of it with $100 per trade (fees included) and prints:
+`python backtest.py` replays all of it through the strategies marked `"backtest": true` in `config.json`: `wait_10s`, `wait_model`, `btc_predict`, `calm_only`, `wait_10s_nostop` and `far_from_line`. Each starts with $1,000 and bets 10% of the cash it has at that moment, fees included, using the same entry and exit code as the live bot. It prints:
 
-1. **Favorite table**: 384 combinations of stop loss, entry window, max price, entry price, hold (the price must stay qualified 10s), calm (skip if the price swung more than 15c) and model filter.
-2. **Slippage table**: the same entry with a price stop, a model stop or no stop, each with market and limit entry.
-3. **Underdog table**: 36 setups (max price, how swingy, take profit none/2x-8x/50c/80c).
-4. **Predict table**: the model picks the side (4 setups).
-5. **Lag table**: jump size × gap × hold or scalp (12 setups).
-6. **Honest check**: picks the best rules using only the earlier 60% of markets, then shows how those exact rules did on the later 40%. If a rule only looked good on the early markets, it was luck.
-7. **Model accuracy**: when the model says 80-90% YES, how often YES really won, side by side with Kalshi's own price. A lower error score means more accurate.
-8. **Times of day**: how many markets per hour gave a trade chance, plus the best rules' P&L by hour (New York time) and by coin.
+1. **Results**: trades, win rate, end balance, biggest drop, and the same strategy started fresh on only the first 60% or last 40% of the time.
+2. **Model accuracy**: when the model says 80-90% YES, how often YES really won, next to Kalshi's own price.
+
+Prices are saved once a second, so quick dips in between are missing. The backtest corrects for that, and for real fills being a little worse than the best price, using what round 1 of the live test showed. It still tends to come out higher than live trading. The six were also picked using the Dec 21-24 markets, so only markets recorded later are a fair test.
 
 ```
-python backtest.py --series KXBTC15M          # Bitcoin only
-python backtest.py --top 30                   # more rows per table
-python backtest.py --trades "lag z3 gap5 hold"   # every trade one rule made
+python backtest.py --series KXBTC15M     # Bitcoin only
+python backtest.py --trades wait_10s     # every trade one strategy made
+python backtest.py --all                 # the other live versions too (not the lag, BTC-follow or limit-order ones)
 ```
 
 ## On GitHub
