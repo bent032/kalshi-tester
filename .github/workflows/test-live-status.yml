@@ -1,0 +1,37 @@
+name: Test live balances
+on:
+  push:
+    branches: [claude/test-live-status]
+permissions:
+  contents: write
+  actions: write
+jobs:
+  t:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Background share survives into the next step
+        working-directory: paper_bot
+        run: nohup python live_status.py --share > /tmp/live_status.log 2>&1 &
+      - run: |
+          sleep 15; pgrep -af live_status.py; cat /tmp/live_status.log
+          git ls-remote origin live-balances
+          pkill -f "live_status.py --share"
+      - name: Start the next run
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          runs="repos/$GITHUB_REPOSITORY/actions/workflows/paper-bot.yml/runs"
+          waiting=0
+          for s in pending queued; do
+            waiting=$((waiting + $(gh api "$runs?status=$s" --jq .total_count)))
+          done
+          if [ "$waiting" -gt 0 ]; then
+            echo "The next run is already waiting."
+          else
+            gh workflow run paper-bot.yml --repo "$GITHUB_REPOSITORY" --ref main
+          fi
