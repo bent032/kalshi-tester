@@ -1,0 +1,198 @@
+{
+  "updated": "2026-12-26T13:17:57+00:00",
+  "run_id": "51930271781",
+  "run_started": "2026-12-26T09:47:32+00:00",
+  "run_ends_about": "2026-12-26T15:17:32+00:00",
+  "finished": false,
+  "versions": [
+    {
+      "name": "wait_10s",
+      "balance": 1235.6,
+      "trades": 54,
+      "wins": 46,
+      "open_trades": 0,
+      "change_this_run": 53.67,
+      "trades_this_run": 20
+    },
+    {
+      "name": "wait_10s_60c",
+      "balance": 1160.9,
+      "trades": 54,
+      "wins": 46,
+      "open_trades": 0,
+      "change_this_run": 0.28,
+      "trades_this_run": 20
+    },
+    {
+      "name": "wait_10s_55c",
+      "balance": 1130.1,
+      "trades": 54,
+      "wins": 46,
+      "open_trades": 0,
+      "change_this_run": -6.35,
+      "trades_this_run": 20
+    },
+    {
+      "name": "wait_10s_60c_sol",
+      "balance": 1117.17,
+      "trades": 19,
+      "wins": 17,
+      "open_trades": 0,
+      "change_this_run": -34.48,
+      "trades_this_run": 7
+    },
+    {
+      "name": "wait_10s_max90",
+      "balance": 1113.85,
+      "trades": 33,
+      "wins": 25,
+      "open_trades": 0,
+      "change_this_run": 7.99,
+      "trades_this_run": 13
+    },
+    {
+      "name": "model_stop_wait10",
+      "balance": 1106.79,
+      "trades": 54,
+      "wins": 42,
+      "open_trades": 0,
+      "change_this_run": -26.98,
+      "trades_this_run": 20
+    },
+    {
+      "name": "wait_10s_70c",
+      "balance": 1088.84,
+      "trades": 54,
+      "wins": 42,
+      "open_trades": 0,
+      "change_this_run": -22.64,
+      "trades_this_run": 20
+    },
+    {
+      "name": "wait_10s_60c_half",
+      "balance": 1086.24,
+      "trades": 54,
+      "wins": 46,
+      "open_trades": 0,
+      "change_this_run": 0.39,
+      "trades_this_run": 20
+    },
+    {
+      "name": "wait_model_60c_80",
+      "balance": 1065.65,
+      "trades": 49,
+      "wins": 42,
+      "open_trades": 0,
+      "change_this_run": -33.1,
+      "trades_this_run": 19
+    },
+    {
+      "name": "model_stop",
+      "balance": 1039.13,
+      "trades": 66,
+      "wins": 43,
+      "open_trades": 0,
+      "change_this_run": -81.27,
+      "trades_this_run": 26
+    },
+    {
+      "name": "wait_20s",
+      "balance": 1032.89,
+      "trades": 37,
+      "wins": 30,
+      "open_trades": 0,
+      "change_this_run": -35.9,
+      "trades_this_run": 14
+    },
+    {
+      "name": "wait_model",
+      "balance": 995.31,
+      "trades": 26,
+      "wins": 21,
+      "open_trades": 0,
+      "change_this_run": -20.05,
+      "trades_this_run": 13
+    },
+    {
+      "name": "adaptive_wide_stop",
+      "balance": 995.24,
+      "trades": 33,
+      "wins": 28,
+      "open_trades": 0,
+      "change_this_run": -15.52,
+      "trades_this_run": 12
+    },
+    {
+      "name": "wait_model_exit70",
+      "balance": 976.55,
+      "trades": 26,
+      "wins": 20,
+      "open_trades": 0,
+      "change_this_run": -26.04,
+      "trades_this_run": 13
+    },
+    {
+      "name": "adaptive",
+      "balance": 972.15,
+      "trades": 33,
+      "wins": 27,
+      "open_trades": 0,
+      "change_this_run": 1.17,
+      "trades_this_run": 12
+    },
+    {
+      "name": "no_stop",
+      "balance": 961.19,
+      "trades": 66,
+      "wins": 57,
+      "open_trades": 0,
+      "change_this_run": 75.25,
+      "trades_this_run": 26
+    },
+    {
+      "name": "calm_only_wait10",
+      "balance": 949.85,
+      "trades": 21,
+      "wins": 16,
+      "open_trades": 0,
+      "change_this_run": -48.35,
+      "trades_this_run": 8
+    },
+    {
+      "name": "calm_only",
+      "balance": 932.57,
+      "trades": 31,
+      "wins": 22,
+      "open_trades": 0,
+      "change_this_run": 4.88,
+      "trades_this_run": 12
+    },
+    {
+      "name": "last30_95",
+      "balance": 928.26,
+      "trades": 4,
+      "wins": 3,
+      "open_trades": 0,
+      "change_this_run": -96.75,
+      "trades_this_run": 2
+    },
+    {
+      "name": "last30_97",
+      "balance": 917.26,
+      "trades": 3,
+      "wins": 2,
+      "open_trades": 0,
+      "change_this_run": -97.99,
+      "trades_this_run": 2
+    },
+    {
+      "name": "wait_10s_60c_last90",
+      "balance": 915.88,
+      "trades": 25,
+      "wins": 20,
+      "open_trades": 0,
+      "change_this_run": -80.85,
+      "trades_this_run": 11
+    }
+  ]
+}
