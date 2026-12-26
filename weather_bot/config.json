@@ -1,0 +1,55 @@
+{
+  "round": "round1",
+  "starting_paper_balance": 1000.0,
+  "stake_fraction": 0.10,
+  "stop_after_trades": 100,
+  "taker_fee_rate": 0.07,
+  "check_interval_seconds": 300,
+  "snapshot_interval_seconds": 1800,
+
+  "strategies": {
+    "forecast": {
+      "min_edge_cents": 10,
+      "min_ask_cents": 10,
+      "max_ask_cents": 90,
+      "last_entry_hour": 9,
+      "max_forecast_age_hours": 14,
+      "bias_f": 0.6,
+      "sd_scale": 0.8,
+      "extra_sd_f": 1.6
+    },
+    "late_day": {
+      "min_ask_cents": 10,
+      "max_ask_cents": 95,
+      "first_entry_hour": 16,
+      "cooling_margin_f": 2
+    }
+  },
+
+  "cities": {
+    "New York":      {"series": "KXHIGHNY",    "station": "KNYC", "cli": "NYC", "lat": 40.7789, "lon": -73.9692,  "utc_offset": -5},
+    "Chicago":       {"series": "KXHIGHCHI",   "station": "KMDW", "cli": "MDW", "lat": 41.7842, "lon": -87.7553,  "utc_offset": -6},
+    "Miami":         {"series": "KXHIGHMIA",   "station": "KMIA", "cli": "MIA", "lat": 25.7881, "lon": -80.3169,  "utc_offset": -5},
+    "Austin":        {"series": "KXHIGHAUS",   "station": "KAUS", "cli": "AUS", "lat": 30.1831, "lon": -97.68,    "utc_offset": -6},
+    "Los Angeles":   {"series": "KXHIGHLAX",   "station": "KLAX", "cli": "LAX", "lat": 33.938,  "lon": -118.3888, "utc_offset": -8},
+    "Denver":        {"series": "KXHIGHDEN",   "station": "KDEN", "cli": "DEN", "lat": 39.8467, "lon": -104.6561, "utc_offset": -7},
+    "Phoenix":       {"series": "KXHIGHTPHX",  "station": "KPHX", "cli": "PHX", "lat": 33.4278, "lon": -112.0036, "utc_offset": -7},
+    "Philadelphia":  {"series": "KXHIGHPHIL",  "station": "KPHL", "cli": "PHL", "lat": 39.8733, "lon": -75.2268,  "utc_offset": -5},
+    "Houston":       {"series": "KXHIGHTHOU",  "station": "KHOU", "cli": "HOU", "lat": 29.6458, "lon": -95.2822,  "utc_offset": -6},
+    "Minneapolis":   {"series": "KXHIGHTMIN",  "station": "KMSP", "cli": "MSP", "lat": 44.8831, "lon": -93.2289,  "utc_offset": -6},
+    "Oklahoma City": {"series": "KXHIGHTOKC",  "station": "KOKC", "cli": "OKC", "lat": 35.3889, "lon": -97.6006,  "utc_offset": -6},
+    "San Francisco": {"series": "KXHIGHTSFO",  "station": "KSFO", "cli": "SFO", "lat": 37.6197, "lon": -122.3647, "utc_offset": -8},
+    "Washington DC": {"series": "KXHIGHTDC",   "station": "KDCA", "cli": "DCA", "lat": 38.8472, "lon": -77.0344,  "utc_offset": -5},
+    "Boston":        {"series": "KXHIGHTBOS",  "station": "KBOS", "cli": "BOS", "lat": 42.3606, "lon": -71.0097,  "utc_offset": -5},
+    "Dallas":        {"series": "KXHIGHTDAL",  "station": "KDFW", "cli": "DFW", "lat": 32.8978, "lon": -97.0189,  "utc_offset": -6},
+    "Seattle":       {"series": "KXHIGHTSEA",  "station": "KSEA", "cli": "SEA", "lat": 47.4444, "lon": -122.3139, "utc_offset": -8},
+    "Las Vegas":     {"series": "KXHIGHTLV",   "station": "KLAS", "cli": "LAS", "lat": 36.0719, "lon": -115.1634, "utc_offset": -8},
+    "Atlanta":       {"series": "KXHIGHTATL",  "station": "KATL", "cli": "ATL", "lat": 33.6301, "lon": -84.4418,  "utc_offset": -5},
+    "San Antonio":   {"series": "KXHIGHTSATX", "station": "KSAT", "cli": "SAT", "lat": 29.5443, "lon": -98.4839,  "utc_offset": -6},
+    "New Orleans":   {"series": "KXHIGHTNOLA", "station": "KMSY", "cli": "MSY", "lat": 29.9969, "lon": -90.2775,  "utc_offset": -6},
+    "San Diego":     {"series": "KXHIGHTSAN",  "station": "KSAN", "cli": "SAN", "lat": 32.7336, "lon": -117.1831, "utc_offset": -8},
+    "Louisville":    {"series": "KXHIGHTSDF",  "station": "KSDF", "cli": "SDF", "lat": 38.1775, "lon": -85.7308,  "utc_offset": -5},
+    "Newark":        {"series": "KXHIGHTEWR",  "station": "KEWR", "cli": "EWR", "lat": 40.6825, "lon": -74.1694,  "utc_offset": -5},
+    "Trenton":       {"series": "KXHIGHTTTN",  "station": "KTTN", "cli": "TTN", "lat": 40.2767, "lon": -74.8158,  "utc_offset": -5}
+  }
+}

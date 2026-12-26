@@ -1,0 +1,57 @@
+name: Kalshi weather paper bot
+
+# Separate from "Kalshi paper bot": own folder, own queue, and results saved to the
+# weather-results branch, so neither bot can get in the way of the other.
+on:
+  workflow_dispatch:
+    inputs:
+      minutes:
+        description: "How many minutes to run (max ~330)"
+        default: "330"
+  schedule:
+    # Backup only: each run starts the next one itself (last step).
+    - cron: "40 */6 * * *"
+
+permissions:
+  contents: write   # save results to the weather-results branch
+  actions: write    # start the next run
+
+concurrency:
+  group: kalshi-weather-bot
+  cancel-in-progress: false
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/checkout@v4
+        with:
+          ref: weather-results
+          path: weather_results
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Tests
+        working-directory: weather_bot
+        run: python -m unittest
+      - name: Run weather bot
+        id: bot
+        env:
+          MINUTES: ${{ github.event.inputs.minutes || '330' }}
+        run: |
+          git -C weather_results config user.name "weather-bot"
+          git -C weather_results config user.email "weather-bot@users.noreply.github.com"
+          python weather_bot/bot.py --minutes "$MINUTES" --data-dir weather_results --git-save
+      - name: Results
+        if: always()
+        run: python weather_bot/bot.py --report --data-dir weather_results | tee -a "$GITHUB_STEP_SUMMARY"
+      # Skipped if the bot crashed or the run was cancelled, so a broken bot can't loop.
+      - name: Start the next run
+        if: ${{ !cancelled() && steps.bot.conclusion == 'success' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run weather-bot.yml --repo "$GITHUB_REPOSITORY" --ref main
