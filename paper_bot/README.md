@@ -67,7 +67,7 @@ Paper money only. The bot reads Kalshi's public market data and live coin prices
 
 `adaptive_wide_stop` uses 40c and 45c below entry instead.
 
-To add or change a strat, edit the `strategies` list at the bottom of `config.json`. To start everyone at $1,000 again, change `round` in `config.json`: balances are kept in `data/<round>/`, so the old ones stay. Results of removed strats are in `data/` (rounds 1 and 2 and older test runs; runs 3-5 had data bugs, so don't trust them).
+To add or change a strat, edit the `strategies` list at the bottom of `config.json`. To start everyone at $1,000 again, change `round` in `config.json`: balances are kept in `data/<round>/`, so the old ones stay. Older results are in `data/round1_archive/` and `data/round2_archive/` (which also holds the strats removed before round 2), plus `data/run*_archive*/` for the first test runs (runs 3-5 had data bugs, so don't trust them).
 
 ## The coin-price model
 
