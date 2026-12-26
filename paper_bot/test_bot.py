@@ -23,7 +23,6 @@ OLD = [
     {"name": "wait_10s_nostop", "overrides": {"hold_seconds": 10, "stop_loss_cents": 0}},
     {"name": "streak3_ends", "overrides": {"mode": "streak", "streak_length": 3, "entry_window_seconds": 870, "entry_cutoff_seconds": 600, "entry_threshold_cents": 35, "max_entry_price_cents": 60, "stop_loss_cents": 0}},
     {"name": "baseline", "overrides": {}},
-    {"name": "no_stop", "overrides": {"stop_loss_cents": 0}},
     {"name": "max_90", "overrides": {"max_entry_price_cents": 90}},
     {"name": "smart_size", "overrides": {"sizing": "smart"}},
     {"name": "avoid_news", "overrides": {"skip_times_et": [["08:20", "08:50"], ["09:20", "09:50"], ["13:50", "14:20"], ["15:50", "16:10"]]}},
@@ -224,7 +223,8 @@ class StrategyTests(unittest.TestCase):
             "wait_10s", "wait_10s_55c", "wait_10s_60c", "wait_10s_70c", "wait_10s_60c_last90",
             "wait_10s_60c_sol", "wait_10s_60c_half", "wait_10s_max90", "wait_20s", "model_stop_wait10",
             "last30_95", "last30_97", "adaptive", "adaptive_wide_stop", "wait_model", "wait_model_exit70",
-            "wait_model_60c_80", "calm_only", "calm_only_wait10"})
+            "wait_model_60c_80", "calm_only", "calm_only_wait10",
+            "model_stop", "no_stop"})
         self.assertEqual({c["data_dir"] for c in cfgs.values()},
                          {os.path.join(self.tmp, "round3", n) for n in cfgs})
         # a setting only counts if the engine knows it: every override must exist in the base settings

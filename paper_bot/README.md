@@ -4,7 +4,7 @@ Paper money only. The bot reads Kalshi's public market data and live coin prices
 
 ## Strats tested side by side
 
-**Round 3 (from Dec 26): 19 strats**, all started together. Each has its own $1,000 paper balance and its own folder in `data/round3/`, bets 10% of its cash per trade, and stops after 100 trades. Unless the table says otherwise, a strat trades the Bitcoin, Ethereum and Solana 15-min markets.
+**Round 3 (from Dec 26): 21 strats**, all started together. Each has its own $1,000 paper balance and its own folder in `data/round3/`, bets 10% of its cash per trade, and stops after 100 trades. Unless the table says otherwise, a strat trades the Bitcoin, Ethereum and Solana 15-min markets.
 
 **Price must hold first**
 
@@ -24,6 +24,7 @@ Paper money only. The bot reads Kalshi's public market data and live coin prices
 
 | Strat | What it does |
 |---|---|
+| `model_stop` | buys a side at 81-95c in the last 3 min; sells when the coin-price model drops below 60% |
 | `model_stop_wait10` | buys a side at 81-95c in the last 3 min once the price has held for 10 seconds; sells when the coin-price model drops below 60% |
 
 **Model must agree before buying**
@@ -42,6 +43,12 @@ Paper money only. The bot reads Kalshi's public market data and live coin prices
 | `adaptive_wide_stop` | adaptive, with every stop 10c lower |
 | `calm_only` | buys at 81-95c in the last 3 min, but skips markets that swung over 15c in the last minute; 65c stop |
 | `calm_only_wait10` | calm_only, but the price must hold for 10 seconds; 60c stop |
+
+**Never sells early**
+
+| Strat | What it does |
+|---|---|
+| `no_stop` | buys a side at 81-95c in the last 3 min and never sells early: holds every trade to the end |
 
 **New ideas**
 

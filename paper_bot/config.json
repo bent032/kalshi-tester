@@ -146,6 +146,14 @@
       }
     },
     {
+      "name": "model_stop",
+      "description": "buys a side at 81-95c in the last 3 min; sells when the coin-price model drops below 60%",
+      "overrides": {
+        "stop_loss_cents": 0,
+        "model_stop_prob": 0.6
+      }
+    },
+    {
       "name": "model_stop_wait10",
       "description": "buys a side at 81-95c in the last 3 min once the price has held for 10 seconds; sells when the coin-price model drops below 60%",
       "overrides": {
@@ -311,6 +319,13 @@
         "calm_max_swing_cents": 15,
         "stop_loss_cents": 60,
         "hold_seconds": 10
+      }
+    },
+    {
+      "name": "no_stop",
+      "description": "buys a side at 81-95c in the last 3 min and never sells early: holds every trade to the end",
+      "overrides": {
+        "stop_loss_cents": 0
       }
     }
   ]
