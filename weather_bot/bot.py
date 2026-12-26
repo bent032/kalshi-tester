@@ -1,13 +1,14 @@
 """
 Kalshi daily-high-temperature bot -- PAPER MONEY ONLY.
 
-Two strats, each with its own $1,000 pretend balance:
+Each strat has its own $1,000 pretend balance. `run` in config.json lists the ones that trade.
   forecast  Turn the National Weather Service's blended forecast (NBM) into a chance for each
             temperature range, and buy a range when Kalshi's price is well below that chance.
   late_day  In the late afternoon, take the day's high so far from the official climate report
             Kalshi settles on. If it isn't expected to get that warm again, buy that range.
+  The other 10 are in strats.py.
 
-Both buy "Yes" from the offers actually on Kalshi's order book and hold to settlement.
+They buy from the offers actually on Kalshi's order book and hold to settlement.
 The bot only READS public data. It has no Kalshi account, API key or order code.
 
 Run:  python bot.py --minutes 330 [--data-dir DIR] [--git-save]
@@ -26,6 +27,8 @@ import urllib.error
 import urllib.parse
 import urllib.request
 from datetime import date, datetime, timedelta, timezone
+
+from strats import PATIENT, STRATS, View
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 KALSHI = ("https://api.elections.kalshi.com/trade-api/v2",
@@ -113,17 +116,18 @@ def fee(contracts, cents, rate):
     return math.ceil(rate * contracts * p * (1 - p) * 100 - 1e-9) / 100
 
 
-def yes_offers(book):
+def offers(book, side):
     """[(ask in cents, contracts)], cheapest first. A bid for No at 30c is an offer of Yes at 70c."""
+    bids = "no_dollars" if side == "yes" else "yes_dollars"
     return sorted((round(100 - float(p) * 100, 2), float(n))
-                  for p, n in (book.get("orderbook_fp") or {}).get("no_dollars") or [])
+                  for p, n in (book.get("orderbook_fp") or {}).get(bids) or [])
 
 
-def fill(offers, budget, limit):
+def fill(offered, budget, limit):
     """Buy up the offers at or below `limit` cents until the budget runs out.
     Returns (contracts, average price in cents)."""
     n, spent = 0, 0.0
-    for ask, size in offers:
+    for ask, size in offered:
         take = min(int(size), int((budget - spent) / (ask / 100) + 1e-9)) if ask <= limit else 0
         if ask > limit:
             break
@@ -158,6 +162,28 @@ def parse_nbp(text, stations):
     return out
 
 
+def read_day(features, midnight, now):
+    """Station readings -> top, low and latest temperature today, and hours since the top was seen.
+    Uses the exact tenths in the hourly report, not the rounded 5-minute readings."""
+    f = lambda sign, digits: round((-1 if sign == "1" else 1) * int(digits) / 10 * 9 / 5 + 32)
+    temps, tops, lows = [], [], []
+    for x in features:
+        t, raw = parse_time(x["properties"]["timestamp"]), x["properties"].get("rawMessage") or ""
+        exact = re.search(r" T([01])(\d{3})[01]\d{3}", raw)
+        if t < midnight or t > now or not exact:
+            continue
+        temps.append((t, f(*exact.groups())))
+        if t - timedelta(hours=6) >= midnight:   # six-hour max and min, if all of it is today
+            tops += [f(*g) for g in re.findall(r"RMK.* 1([01])(\d{3})(?= |$)", raw)]
+            lows += [f(*g) for g in re.findall(r"RMK.* 2([01])(\d{3})(?= |$)", raw)]
+    if not temps or now - max(temps)[0] > timedelta(minutes=90):
+        return {}
+    hottest = max(v for _, v in temps)
+    return {"top": max(tops + [hottest]), "low": min(lows + [v for _, v in temps]),
+            "now_temp": max(temps)[1],
+            "since_top": (now - max(t for t, v in temps if v == hottest)).total_seconds() / 3600}
+
+
 def parse_cli(text):
     """NWS daily climate report -> (day it covers, high so far) or None."""
     d = re.search(r"CLIMATE SUMMARY FOR\s+([A-Z]{3})[A-Z]*\s+(\d+)\s+(\d{4})", text)
@@ -172,11 +198,21 @@ def parse_cli(text):
 class Weather:
     def __init__(self, fetch, cities):
         self.fetch, self.cities = fetch, cities
-        self.issued, self.forecasts = None, {}
+        self.issued, self.forecasts, self.previous = None, {}, {}
         self.grid = {}
 
     def refresh_forecast(self, now):
-        """Load the newest full NBM run, if there is one newer than what we hold."""
+        """Load the newest full NBM run if we don't hold it, keeping the run before it."""
+        first = self.issued is None
+        self.load_newest(now)
+        if first and self.issued:
+            newest = self.issued, self.forecasts
+            self.issued = None
+            self.load_newest(newest[0] - timedelta(hours=1))
+            self.previous = self.forecasts if self.issued else {}
+            self.issued, self.forecasts = newest
+
+    def load_newest(self, now):
         t = now.replace(minute=0, second=0, microsecond=0)
         for back in range(0, 25):
             c = t - timedelta(hours=back)
@@ -191,6 +227,7 @@ class Weather:
                 continue    # not published yet
             found = parse_nbp(text, [x["station"] for x in self.cities.values()])
             if found:
+                self.previous = self.forecasts
                 self.issued, self.forecasts = c, found
                 say(f"Forecast loaded: {c:%b %d %H}z run, {len(found)} cities")
                 return
@@ -207,10 +244,12 @@ class Weather:
                 return parsed[1], issued
         return None
 
+    def readings_since(self, city, since):
+        q = urllib.parse.urlencode({"start": since.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")})
+        return self.fetch.json(f"{NWS}/stations/{city['station']}/observations?{q}").get("features", [])
+
     def highest_reading_since(self, city, since):
-        q = urllib.parse.urlencode({"start": since.strftime("%Y-%m-%dT%H:%M:%SZ")})
-        d = self.fetch.json(f"{NWS}/stations/{city['station']}/observations?{q}")
-        c = [f["properties"]["temperature"]["value"] for f in d.get("features", [])]
+        c = [f["properties"]["temperature"]["value"] for f in self.readings_since(city, since)]
         c = [x * 9 / 5 + 32 for x in c if x is not None]
         return max(c) if c else None
 
@@ -227,7 +266,7 @@ class Weather:
 # ---------------------------------------------------------------- paper account
 
 class Account:
-    COLS = ["ticker", "city", "range", "contracts", "ask", "cost", "fee", "bought_at", "why",
+    COLS = ["ticker", "city", "range", "side", "contracts", "ask", "cost", "fee", "bought_at", "why",
             "result", "official_high", "settled_at", "pnl", "balance_after"]
 
     def __init__(self, folder, start):
@@ -238,7 +277,7 @@ class Account:
             with open(self.path) as f:
                 self.s = json.load(f)
         else:
-            self.s = {"start": start, "cash": start, "open": [], "trades": []}
+            self.s = {"start": start, "cash": start, "open": [], "trades": [], "waiting": []}
 
     def save(self):
         with open(self.path + ".tmp", "w") as f:
@@ -251,18 +290,19 @@ class Account:
         return round(self.s["cash"] + sum(p["cost"] for p in self.s["open"]), 2)
 
     def bets(self):
-        return len(self.s["open"]) + len(self.s["trades"])
+        return len(self.s["open"]) + len(self.s["trades"]) + len(self.s["waiting"])
 
     def has_event(self, ticker):
         ev = ticker.rsplit("-", 1)[0]
-        return any(p["ticker"].rsplit("-", 1)[0] == ev for p in self.s["open"] + self.s["trades"])
+        return any(p["ticker"].rsplit("-", 1)[0] == ev 
+                   for p in self.s["open"] + self.s["trades"] + self.s["waiting"])
 
-    def buy(self, city, m, n, ask, rate, why, now):
+    def buy(self, city, m, side, n, ask, rate, why, now):
         cost, f = round(n * ask / 100, 2), fee(n, ask, rate)
         if n < 1 or cost + f > self.s["cash"]:
             return None
         self.s["cash"] = round(self.s["cash"] - cost - f, 2)
-        pos = {"ticker": m["ticker"], "city": city, "range": m.get("yes_sub_title", ""),
+        pos = {"ticker": m["ticker"], "city": city, "range": m.get("yes_sub_title", ""), "side": side,
                "contracts": n, "ask": ask, "cost": cost, "fee": f,
                "bought_at": now.isoformat(timespec="seconds"), "why": why}
         self.s["open"].append(pos)
@@ -270,7 +310,7 @@ class Account:
         return pos
 
     def settle(self, pos, result, high, now):
-        paid = pos["contracts"] * (result == "yes")
+        paid = pos["contracts"] * (result == pos["side"])
         self.s["cash"] = round(self.s["cash"] + paid, 2)
         self.s["open"].remove(pos)
         t = dict(pos, result=result, official_high=high, settled_at=now.isoformat(timespec="seconds"),
@@ -295,7 +335,8 @@ class Bot:
         self.dir = os.path.join(data_dir, cfg["round"])
         self.weather = Weather(self.fetch, cfg["cities"])
         self.acct = {n: Account(os.path.join(self.dir, n), cfg["starting_paper_balance"])
-                     for n in cfg["strategies"]}
+                     for n in cfg["run"]}
+        self.asks = []    # [(time, {ticker: yes ask})] for the last two hours or so
         self.started = utcnow()
         self.last_snapshot = None
         self.errors = {}
@@ -305,6 +346,7 @@ class Bot:
         self.errors = {}
         self.settle(now)
         self.weather.refresh_forecast(now)
+        self.asks = [x for x in self.asks if now - x[0] < timedelta(hours=2, minutes=20)] + [(now, {})]
         snapshot = (self.last_snapshot is None or
                     (now - self.last_snapshot).total_seconds() >= self.cfg["snapshot_interval_seconds"])
         rows = []
@@ -313,6 +355,8 @@ class Bot:
                 markets = self.fetch.kalshi("/markets", series_ticker=city["series"],
                                             status="open", limit=200).get("markets", [])
                 rows += self.check_city(name, city, markets, now)
+                if "morning_low" in self.acct:
+                    self.check_low(name, city, now)
             except (ConnectionError, KeyError, ValueError, TypeError) as e:
                 self.errors[name] = f"{type(e).__name__}: {e}"[:200]
         if snapshot and rows:
@@ -340,6 +384,59 @@ class Bot:
                     say(f"[{name}] SETTLED {t['city']} {t['range']}: {t['result']} "
                         f"(high {t['official_high']}), P&L ${t['pnl']:+.2f}, balance ${a.balance:.2f}")
 
+    def view(self, city, kind, day, midnight, hour, markets, now, chances=None, fc=None):
+        """What the strats in strats.py get to see."""
+        ms = []
+        for m in markets:
+            ask, bid = dollars_to_cents(m.get("yes_ask_dollars")), dollars_to_cents(m.get("yes_bid_dollars"))
+            ms.append(dict(m, ask=ask if ask and ask < 100 else None, bid=bid if bid and bid < 100 else None))
+            self.asks[-1][1][m["ticker"]] = ms[-1]["ask"]
+        old = [a for t, a in self.asks if now - t >= timedelta(hours=1, minutes=50)]
+        kw = {"earlier": old[-1] if old else {}}
+        if chances and (now - self.weather.issued).total_seconds() < 14.5 * 3600:
+            before = self.weather.previous.get(city["station"], {}).get(day)
+            kw.update(chances=chances, mean=fc[0], prev_mean=before and before[0],
+                      forecast_age=(now - self.weather.issued).total_seconds() / 3600 - 1.5)
+        if 1 <= hour < 24 and {"too_hot_already", "peak_passed", "morning_low"} & set(self.acct):
+            kw.update(read_day(self.weather.readings_since(city, midnight), midnight, now))
+        return View(kind, hour, ms, wins, **kw)
+
+    def try_ideas(self, name, v, now):
+        for strat, rule in STRATS.items():
+            a = self.acct.get(strat)
+            if not a:
+                continue
+            for w in [w for w in a.s["waiting"] if w["ticker"] in {m["ticker"] for m in v.markets}]:
+                m = next(m for m in v.markets if m["ticker"] == w["ticker"])
+                if v.hour > PATIENT[strat]:
+                    a.s["waiting"].remove(w)
+                elif m["ask"] is not None and m["ask"] <= w["price"]:   # sellers came down to our offer
+                    a.s["waiting"].remove(w)
+                    self.buy(strat, name, m, m["ask"], w["why"], now, w["price"], fee_rate=0)
+                a.save()
+            found = self.can_bet(strat, [(v.markets[0],)]) and rule(v)
+            if not found:
+                continue
+            m, side, limit, why = found
+            if strat in PATIENT:
+                a.s["waiting"].append({"ticker": m["ticker"], "price": limit, "why": why})
+                a.save()
+            else:
+                self.buy(strat, name, m, None, why, now, limit, side)
+
+    def check_low(self, name, city, now):
+        local = now + timedelta(hours=city["utc_offset"])
+        if not 8 <= local.hour <= 12:
+            return
+        markets = self.fetch.kalshi("/markets", series_ticker=city["low_series"], status="open",
+                                    limit=200).get("markets", [])
+        markets = [m for m in markets if event_date(m["ticker"]) == local.date()]
+        if markets:
+            midnight = datetime(local.year, local.month, local.day,
+                                tzinfo=timezone(timedelta(hours=city["utc_offset"])))
+            hour = (now - midnight).total_seconds() / 3600
+            self.try_ideas(name, self.view(city, "low", local.date(), midnight, hour, markets, now), now)
+
     def check_city(self, name, city, markets, now):
         rows, by_day = [], {}
         for m in markets:
@@ -362,6 +459,8 @@ class Bot:
             if chances:
                 self.try_forecast(name, priced, hour, fc, now)
             self.try_late_day(name, city, priced, day, midnight, hour, now)
+            if set(STRATS) & set(self.acct):
+                self.try_ideas(name, self.view(city, "high", day, midnight, hour, ms, now, chances, fc), now)
         return rows
 
     def can_bet(self, strat, priced):
@@ -405,14 +504,15 @@ class Bot:
                 self.buy("late_day", name, m, ask, f"official high so far {high}F, warmest hour left "
                          f"{ahead}F", now, s["max_ask_cents"])
 
-    def buy(self, strat, name, m, ask, why, now, limit):
+    def buy(self, strat, name, m, ask, why, now, limit, side="yes", fee_rate=None):
         a, budget = self.acct[strat], self.acct[strat].s["cash"] * self.cfg["stake_fraction"]
-        n, avg = fill(yes_offers(self.fetch.kalshi(f"/markets/{m['ticker']}/orderbook")), budget, limit)
+        n, avg = fill(offers(self.fetch.kalshi(f"/markets/{m['ticker']}/orderbook"), side), budget, limit)
         if not n or n * avg / 100 < budget * self.cfg["min_fill_fraction"]:
             return    # too little on offer to be a real bet; look again next pass
-        pos = a.buy(name, m, n, avg, self.cfg["taker_fee_rate"], why, now)
+        rate = self.cfg["taker_fee_rate"] if fee_rate is None else fee_rate
+        pos = a.buy(name, m, side, n, avg, rate, why, now)
         if pos:
-            say(f"[{strat}] BUY {name} {pos['range']} x{n} at {avg:g}c average (${pos['cost']:.2f}): {why}")
+            say(f"[{strat}] BUY {side.upper()} {name} {pos['range']} x{n} at {avg:g}c average (${pos['cost']:.2f}): {why}")
 
     def run(self, minutes, save):
         end = time.time() + minutes * 60

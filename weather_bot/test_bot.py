@@ -7,6 +7,7 @@ from datetime import date, datetime, timedelta, timezone
 import bot as B
 
 CFG = json.load(open(os.path.join(B.HERE, "config.json")))
+CFG["run"] = ["forecast", "late_day"]
 NBP = """ KNYC    NBM  NBP GUIDANCE    12/25/2026  1900 UTC
     SAT 26| SUN 27| MON 28|
  UTC    12| 00  12| 00  12| 00
@@ -27,8 +28,8 @@ TEMPERATURE (F)
 
 
 def mk(kind, lo, hi, ask, size="500.00", n=0):
-    return {"ticker": f"KXHIGHNY-26DEC26-X{n}", "strike_type": kind, "floor_strike": lo,
-            "cap_strike": hi, "yes_ask_dollars": f"{ask / 100:.4f}", "yes_ask_size_fp": size,
+    strikes = {k: v for k, v in (("floor_strike", lo), ("cap_strike", hi)) if v is not None}   # as Kalshi sends them
+    return {"ticker": f"KXHIGHNY-26DEC26-X{n}", "strike_type": kind, **strikes, "yes_ask_dollars": f"{ask / 100:.4f}", "yes_ask_size_fp": size,
             "yes_bid_dollars": "0.0100", "yes_sub_title": f"{lo}-{hi}"}
 
 
@@ -52,7 +53,7 @@ class Fake:
             return {"markets": self.ms if q["series_ticker"] == "KXHIGHNY" else []}
         if path.endswith("/orderbook"):
             m = next(m for m in self.ms if m["ticker"] in path)
-            return {"orderbook_fp": {"no_dollars": [
+            return {"orderbook_fp": {"yes_dollars": [[m["yes_bid_dollars"], "5000.00"]], "no_dollars": [
                 ["0.0100", "9999.00"], [f"{1 - float(m['yes_ask_dollars']):.4f}", m["yes_ask_size_fp"]]]}}
         return {"market": {"result": self.result, "expiration_value": "45"}}
 
@@ -62,7 +63,9 @@ class Fake:
         if "/products/" in url:
             return {"productText": self.cli}
         if "/observations" in url:
-            return {"features": [{"properties": {"temperature": {"value": v}}} for v in (self.latest, None)]}
+            return {"features": [{"properties": {"temperature": {"value": v}, "timestamp": ts, "rawMessage": raw}}
+                                 for v, ts, raw in ((self.latest, "2026-12-26T21:51:00+00:00", "RMK AO2 T00331010"),
+                                                    (None, "2026-12-26T18:51:00+00:00", "RMK AO2 T00721010"))]}
         if "/points/" in url:
             return {"properties": {"forecastHourly": "hourly"}}
         return {"properties": {"periods": [
@@ -93,10 +96,18 @@ class Rules(unittest.TestCase):
         self.assertEqual(B.parse_cli(CLI), (date(2026, 12, 26), 45))
         self.assertIsNone(B.parse_cli(CLI.replace("  45 ", "  MM ")))
 
+    def test_six_hour_max_that_starts_before_midnight_is_ignored(self):
+        mid = datetime(2026, 12, 26, 6, 0, tzinfo=timezone.utc)
+        obs = lambda ts, raw: {"properties": {"timestamp": ts, "rawMessage": raw}}
+        d = B.read_day([obs("2026-12-26T11:53:00+00:00", "RMK AO2 T01561100 10200 20150"),
+                        obs("2026-12-26T17:53:00+00:00", "RMK AO2 T01670100 10172 20139")],
+                       mid, datetime(2026, 12, 26, 18, 0, tzinfo=timezone.utc))
+        self.assertEqual((d["top"], d["low"], d["now_temp"]), (63, 57, 62))
+
     def test_fee_and_size(self):
         self.assertEqual(B.fee(100, 50, .07), 1.75)
         book = {"orderbook_fp": {"no_dollars": [["0.5000", "80.00"], ["0.6000", "100.00"], ["0.1000", "900"]]}}
-        offers = B.yes_offers(book)
+        offers = B.offers(book, "yes")
         self.assertEqual(offers[0], (40, 100))
         self.assertEqual(B.fill(offers, 60, 55), (140, round((100 * 40 + 40 * 50) / 140, 4)))
         self.assertEqual(B.fill(offers, 1000, 55)[0], 180)    # never pays more than the limit
@@ -105,10 +116,10 @@ class Rules(unittest.TestCase):
 
 
 class Trading(unittest.TestCase):
-    def bot(self, fake):
+    def bot(self, fake, run=None):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
-        return B.Bot(CFG, self.tmp.name, fake)
+        return B.Bot(dict(CFG, run=run or CFG["run"]), self.tmp.name, fake)
 
     def test_forecast_buys_best_range_once_and_settles(self):
         f = Fake(markets([5, 10, 25, 20, 30, 10]))
@@ -152,6 +163,39 @@ class Trading(unittest.TestCase):
         b = self.bot(Fake(ms))
         b.step(NIGHT)
         self.assertEqual(b.acct["forecast"].bets(), 0)
+
+    def test_no_side_pays_when_the_range_loses(self):
+        f = Fake(markets([5, 10, 25, 20, 30, 10]))
+        f.ms[2]["yes_bid_dollars"] = "0.2000"      # 42-43 can't win: the readings say 45F already
+        b = self.bot(f, ["too_hot_already"])
+        b.step(EVENING)
+        a = b.acct["too_hot_already"]
+        pos = a.s["open"][0]
+        self.assertEqual((pos["range"], pos["side"], pos["ask"], pos["contracts"]), ("42-43", "no", 80, 125))
+        f.result = "no"
+        b.step(EVENING + timedelta(days=1))
+        self.assertGreater(a.s["trades"][0]["pnl"], 0)
+
+    def test_peak_passed_reads_the_station(self):
+        b = self.bot(Fake(markets([1, 1, 5, 80, 15, 1])), ["peak_passed"])
+        b.step(EVENING)
+        self.assertEqual(b.acct["peak_passed"].s["open"][0]["range"], "44-45")
+
+    def test_patient_order_waits_then_fills_at_its_price(self):
+        f = Fake(markets([1, 1, 5, 60, 30, 1]))
+        b = self.bot(f, ["patient_favorite"])
+        a = b.acct["patient_favorite"]
+        b.step(NIGHT)
+        self.assertEqual((len(a.s["open"]), a.s["waiting"][0]["price"]), (0, 57))
+        f.ms[3]["yes_ask_dollars"] = "0.5700"
+        b.step(NIGHT + timedelta(hours=1))
+        self.assertEqual((len(a.s["waiting"]), a.s["open"][0]["ask"], a.s["open"][0]["fee"]), (0, 57, 0))
+
+    def test_every_strat_runs_on_a_normal_pass(self):
+        b = self.bot(Fake(markets([5, 10, 25, 40, 30, 10])), list(B.STRATS) + ["forecast", "late_day"])
+        for t in (NIGHT, NIGHT + timedelta(hours=12), EVENING):
+            b.step(t)
+            self.assertEqual(b.errors, {})
 
     def test_stops_at_100_and_one_bad_city_is_skipped(self):
         b = self.bot(Fake(markets([5, 10, 25, 20, 30, 10])))
