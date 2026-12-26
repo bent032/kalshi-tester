@@ -1,0 +1,35 @@
+{
+  "balance": 1015.25,
+  "starting_balance": 1000.0,
+  "positions": [],
+  "trades": [
+    {
+      "series": "KXBTC15M",
+      "ticker": "KXBTC15M-26DEC260200-00",
+      "side": "yes",
+      "contracts": 116,
+      "entry_cents": 86.01,
+      "cost": 99.77,
+      "entry_fee": 0.98,
+      "ideal_entry": 85.0,
+      "entry_fee_rate": 0.07,
+      "entered_at": "2026-12-26T06:59:34.182409+00:00",
+      "close_time": "2026-12-26T07:00:00Z",
+      "exit_cents": 100,
+      "exit_fee": 0.0,
+      "exit_how": "settled_win",
+      "exited_at": "2026-12-26T07:00:41.801770+00:00",
+      "pnl": 15.25,
+      "ideal_exit": 100,
+      "pnl_simple": 16.36,
+      "balance_after": 1015.25
+    }
+  ],
+  "traded_markets": [
+    "KXBTC15M-26DEC260200-00"
+  ],
+  "consecutive_losses": 0,
+  "day": "2026-12-26",
+  "day_start_balance": 1000.0,
+  "halted": null
+}

@@ -1,0 +1,3 @@
+series,ticker,side,contracts,entry_cents,cost,entry_fee,entered_at,exit_how,exit_cents,exit_fee,exited_at,pnl,balance_after,ideal_entry,ideal_exit,pnl_simple
+KXETH15M,KXETH15M-26DEC260045-45,yes,104,95.66,99.49,0.31,2026-12-26T05:44:30.228009+00:00,settled_win,100,0.0,2026-12-26T05:45:18.676530+00:00,4.2,1004.2,95.5,100,4.36
+KXBTC15M,KXBTC15M-26DEC260200-00,yes,122,81.9,99.92,1.27,2026-12-26T06:59:32.423757+00:00,settled_win,100,0.0,2026-12-26T07:00:41.801130+00:00,20.81,1025.01,81.0,100,21.86
