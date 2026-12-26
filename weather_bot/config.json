@@ -1,6 +1,6 @@
 {
   "round": "round1",
-  "run": ["late_day"],
+  "run": ["patient_no_low"],
   "starting_paper_balance": 1000.0,
   "stake_fraction": 0.10,
   "min_fill_fraction": 0.5,
@@ -25,6 +25,13 @@
       "max_ask_cents": 95,
       "first_entry_hour": 16,
       "cooling_margin_f": 2
+    },
+    "patient_no_low": {
+      "min_price": 92,
+      "max_price": 98,
+      "first_hour": 9,
+      "last_hour": 13,
+      "cold_margin_f": 3
     }
   },
 

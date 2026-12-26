@@ -6,6 +6,7 @@ Each strat has its own $1,000 pretend balance. `run` in config.json lists the on
             temperature range, and buy a range when Kalshi's price is well below that chance.
   late_day  In the late afternoon, take the day's high so far from the official climate report
             Kalshi settles on. If it isn't expected to get that warm again, buy that range.
+  patient_no_low  Post offers to buy "No" on daily-low ranges and wait (class PatientNo below).
   The other 10 are in strats.py.
 
 They buy from the offers actually on Kalshi's order book and hold to settlement.
@@ -162,6 +163,33 @@ def parse_nbp(text, stations):
     return out
 
 
+def parse_nbs(text, stations):
+    """NBM short-range bulletin -> {station: [(time, temperature)]}, every 3 hours."""
+    out = {}
+    for st in stations:
+        i = text.find(f" {st} ")
+        if i < 0:
+            continue
+        lines = text[i:i + 1500].split("\n")
+        run = re.search(r"(\d+)/(\d+)/(\d{4})\s+(\d\d)00 UTC", lines[0])
+        issued = datetime(int(run[3]), int(run[1]), int(run[2]), int(run[4]), tzinfo=timezone.utc)
+        rows = {ln[:5].strip(): ln[5:].rstrip() for ln in lines[1:12]}
+        cells = lambda k: [int(rows[k][j:j + 3]) for j in range(0, len(rows[k]), 3) if rows[k][j:j + 3].strip()]
+        out[st] = [(issued + timedelta(hours=h), t) for h, t in zip(cells("FHR"), cells("TMP"))]
+    return out
+
+
+def cold_evening(market, points, now, midnight, margin):
+    """Could the rest of the day get within `margin` degrees of this low-temperature range?
+    Yes when there is no forecast, so the bot stays out."""
+    if market.get("cap_strike") is None:
+        return False
+    slack = timedelta(minutes=90)
+    left = [t for when, t in points or [] if now - slack < when <= midnight + timedelta(days=1) + slack]
+    top = market["cap_strike"] - (market["strike_type"] == "less")
+    return not left or min(left) - margin <= top
+
+
 def read_day(features, midnight, now):
     """Station readings -> top, low and latest temperature today, and hours since the top was seen.
     Uses the exact tenths in the hourly report, not the rounded 5-minute readings."""
@@ -199,6 +227,7 @@ class Weather:
     def __init__(self, fetch, cities):
         self.fetch, self.cities = fetch, cities
         self.issued, self.forecasts, self.previous = None, {}, {}
+        self.hourly_run, self.hourly = None, {}
         self.grid = {}
 
     def refresh_forecast(self, now):
@@ -231,6 +260,17 @@ class Weather:
                 self.issued, self.forecasts = c, found
                 say(f"Forecast loaded: {c:%b %d %H}z run, {len(found)} cities")
                 return
+
+    def rest_of_day(self, station, now):
+        """3-hourly temperature forecast from the newest full NBM run, at most 11 hours old."""
+        if self.issued and self.hourly_run != self.issued:
+            c = self.issued
+            url = f"{NBM}/blend.{c:%Y%m%d}/{c:%H}/text/blend_nbstx.t{c:%H}z"
+            self.hourly = parse_nbs(self.fetch.raw(url, timeout=120).decode("latin-1"),
+                                    [x["station"] for x in self.cities.values()])
+            self.hourly_run = c
+        fresh = self.hourly_run and now - self.hourly_run < timedelta(hours=11)
+        return self.hourly.get(station) if fresh else None
 
     def official_high_so_far(self, city, day, after):
         """High from the climate report for `day`, if one came out after `after`. (high, issued)"""
@@ -327,6 +367,69 @@ class Account:
         return t
 
 
+class PatientNo:
+    """patient_no_low: on daily-low markets, 9am to 1pm, offer to buy No 1c above the best bid when
+    that is 92 to 98c, re-priced every hour. Nothing is bought unless someone really sells to us:
+    fills are read from Kalshi's public trades, up to the number of contracts they sold.
+    Skips a range if the rest-of-day forecast comes within 3F of it, because an evening cold front
+    can still pull the day's low down."""
+    def __init__(self, bot):
+        self.bot, self.acct, self.s = bot, bot.acct["patient_no_low"], bot.cfg["strategies"]["patient_no_low"]
+        self.acct.s.setdefault("offers", {})
+        self.acct.s.setdefault("budget", {})
+
+    def step(self, name, markets, hour, now, midnight, points):
+        s, st = self.s, self.acct.s
+        for m in markets:
+            self.collect(name, m, now)
+            if s["first_hour"] <= hour < s["last_hour"] and \
+                    not cold_evening(m, points, now, midnight, s["cold_margin_f"]):
+                self.offer(m, hour, now)
+            else:
+                st["offers"].pop(m["ticker"], None)
+        self.acct.save()
+
+    def offer(self, m, hour, now):
+        st, tk = self.acct.s, m["ticker"]
+        if tk in st["offers"] and st["offers"][tk]["hour"] == int(hour):
+            return
+        st["offers"].pop(tk, None)
+        yes_ask, yes_bid = dollars_to_cents(m.get("yes_ask_dollars")), dollars_to_cents(m.get("yes_bid_dollars"))
+        if not yes_ask or not yes_bid or yes_ask >= 100:
+            return
+        bid, ask = 100 - yes_ask, 100 - yes_bid
+        price = min(bid + 1, ask - 1)
+        event = tk.rsplit("-", 1)[0]
+        full = event not in st["budget"] and len(st["budget"]) >= self.bot.cfg["stop_after_trades"]
+        if ask - bid >= 2 and self.s["min_price"] <= price <= self.s["max_price"] and not full:
+            st["offers"][tk] = {"price": round(price, 2), "hour": int(hour), "seen": now.timestamp()}
+
+    def collect(self, name, m, now):
+        st, tk = self.acct.s, m["ticker"]
+        o = st["offers"].get(tk)
+        if not o:
+            return
+        got = self.bot.fetch.kalshi("/markets/trades", ticker=tk, limit=1000,
+                                    min_ts=int(o["seen"])).get("trades", [])
+        event, last = tk.rsplit("-", 1)[0], o["seen"]
+        for t in sorted(got, key=lambda t: t["created_time"]):
+            when = parse_time(t["created_time"]).timestamp()
+            if when <= o["seen"]:
+                continue
+            last = max(last, when)
+            if t["taker_side"] != "yes" or 100 - dollars_to_cents(t["yes_price_dollars"]) > o["price"]:
+                continue
+            left = st["budget"].setdefault(event, round(st["cash"] * self.bot.cfg["stake_fraction"], 2))
+            n = min(int(min(left, st["cash"]) / (o["price"] / 100)), int(float(t["count_fp"])))
+            if n < 1:
+                continue
+            pos = self.acct.buy(name, m, "no", n, o["price"], 0, "patient offer taken", now)
+            if pos:
+                st["budget"][event] = round(left - pos["cost"], 2)
+                say(f"[patient_no_low] FILLED NO {name} {pos['range']} x{n} at {o['price']:g}c")
+        o["seen"] = last
+
+
 # ---------------------------------------------------------------- the bot
 
 class Bot:
@@ -336,6 +439,7 @@ class Bot:
         self.weather = Weather(self.fetch, cfg["cities"])
         self.acct = {n: Account(os.path.join(self.dir, n), cfg["starting_paper_balance"])
                      for n in cfg["run"]}
+        self.patient_no = PatientNo(self) if "patient_no_low" in self.acct else None
         self.asks = []    # [(time, {ticker: yes ask})] for the last two hours or so
         self.started = utcnow()
         self.last_snapshot = None
@@ -355,7 +459,7 @@ class Bot:
                 markets = self.fetch.kalshi("/markets", series_ticker=city["series"],
                                             status="open", limit=200).get("markets", [])
                 rows += self.check_city(name, city, markets, now)
-                if "morning_low" in self.acct:
+                if {"morning_low", "patient_no_low"} & set(self.acct):
                     self.check_low(name, city, now)
             except (ConnectionError, KeyError, ValueError, TypeError) as e:
                 self.errors[name] = f"{type(e).__name__}: {e}"[:200]
@@ -426,7 +530,7 @@ class Bot:
 
     def check_low(self, name, city, now):
         local = now + timedelta(hours=city["utc_offset"])
-        if not 8 <= local.hour <= 12:
+        if not 8 <= local.hour <= 13:
             return
         markets = self.fetch.kalshi("/markets", series_ticker=city["low_series"], status="open",
                                     limit=200).get("markets", [])
@@ -435,7 +539,11 @@ class Bot:
             midnight = datetime(local.year, local.month, local.day,
                                 tzinfo=timezone(timedelta(hours=city["utc_offset"])))
             hour = (now - midnight).total_seconds() / 3600
-            self.try_ideas(name, self.view(city, "low", local.date(), midnight, hour, markets, now), now)
+            if "morning_low" in self.acct:
+                self.try_ideas(name, self.view(city, "low", local.date(), midnight, hour, markets, now), now)
+            if self.patient_no:
+                self.patient_no.step(name, markets, hour, now, midnight,
+                                     self.weather.rest_of_day(city["station"], now))
 
     def check_city(self, name, city, markets, now):
         rows, by_day = [], {}

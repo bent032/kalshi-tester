@@ -16,6 +16,14 @@ NBP = """ KNYC    NBM  NBP GUIDANCE    12/25/2026  1900 UTC
  TXNSD   2|  2   1|  2   3|  5
  TXNP1  32| 42  35| 45  41| 43
 """
+NBS = """ KNYC    NBM  NBS GUIDANCE    12/26/2026  0700 UTC
+ DT /DEC  26                /DEC  27
+ UTC  12 15 18 21 00 03 06 09 12
+ FHR  05 08 11 14 17 20 23 26 29
+ TXN              52          36
+ XND               2           1
+ TMP  40 48 50 51 49 48 47 40 36
+"""
 CLI = """CLINYC
 ...THE CENTRAL PARK NY CLIMATE SUMMARY FOR DECEMBER 26 2026...
 VALID AS OF 0400 PM LOCAL TIME.
@@ -40,17 +48,27 @@ def markets(asks):
 
 
 class Fake:
+    trades, low = [], None
+
     def __init__(self, ms, latest_c=6.0, ahead=41, cli=CLI):
         self.ms, self.latest, self.ahead, self.cli, self.result = ms, latest_c, ahead, cli, ""
 
+    nbs, morning = NBS, False
+
     def raw(self, url, timeout=0):
+        if "nbstx" in url:
+            return self.nbs.encode()
+        if self.morning and "/07/" in url and "20261226" in url:
+            return NBP.replace("12/25/2026  1900", "12/26/2026  0700").encode()
         if "/19/" in url and "20261225" in url:
             return NBP.encode()
         raise ConnectionError("404")
 
     def kalshi(self, path, **q):
+        if path == "/markets/trades":
+            return {"trades": self.trades}
         if path == "/markets":
-            return {"markets": self.ms if q["series_ticker"] == "KXHIGHNY" else []}
+            return {"markets": self.ms if q["series_ticker"] in ("KXHIGHNY", self.low) else []}
         if path.endswith("/orderbook"):
             m = next(m for m in self.ms if m["ticker"] in path)
             return {"orderbook_fp": {"yes_dollars": [[m["yes_bid_dollars"], "5000.00"]], "no_dollars": [
@@ -190,6 +208,39 @@ class Trading(unittest.TestCase):
         f.ms[3]["yes_ask_dollars"] = "0.5700"
         b.step(NIGHT + timedelta(hours=1))
         self.assertEqual((len(a.s["waiting"]), a.s["open"][0]["ask"], a.s["open"][0]["fee"]), (0, 57, 0))
+
+    def test_patient_no_low(self):
+        f = Fake(markets([1, 1, 9, 60, 30, 1]))
+        f.low, f.ms[2]["yes_bid_dollars"] = "KXLOWTNYC", "0.0500"     # No: bid 91c, ask 95c
+        f.morning = True
+        b = self.bot(f, ["patient_no_low"])
+        a, start = b.acct["patient_no_low"], datetime(2026, 12, 26, 14, 0, tzinfo=timezone.utc)   # 9am ET
+        trade = lambda mins, price, n, side="yes": {
+            "created_time": (start + timedelta(minutes=mins)).isoformat(), "taker_side": side,
+            "yes_price_dollars": price, "count_fp": n}
+        b.step(start)
+        self.assertEqual({k: v["price"] for k, v in a.s["offers"].items()}, {"KXHIGHNY-26DEC26-X2": 92})
+        self.assertEqual(a.s["open"], [])
+        f.trades = [trade(1, "0.0700", "50.00"), trade(2, "0.0800", "30.00", "no"), trade(3, "0.0800", "40.00")]
+        b.step(start + timedelta(minutes=5))
+        self.assertEqual([(p["side"], p["contracts"], p["ask"], p["fee"]) for p in a.s["open"]], [("no", 40, 92, 0)])
+        b.step(start + timedelta(minutes=10))          # the same trades must not count twice
+        self.assertEqual(len(a.s["open"]), 1)
+        f.trades = [trade(20, "0.0900", "5000.00")]
+        b.step(start + timedelta(minutes=25))          # never more than 10% of the balance per city-day
+        self.assertLessEqual(sum(p["cost"] for p in a.s["open"]), 100)
+        self.assertGreater(sum(p["cost"] for p in a.s["open"]), 98)
+        b.step(start + timedelta(hours=4, minutes=5))
+        self.assertEqual(a.s["offers"], {})
+
+    def test_patient_no_low_stays_out_when_the_evening_could_get_cold(self):
+        f = Fake(markets([1, 1, 9, 60, 30, 1]))
+        f.low, f.ms[2]["yes_bid_dollars"], f.morning = "KXLOWTNYC", "0.0500", True
+        f.nbs = NBS.replace("47 40 36", "46 40 36")       # 46F by 1am is within 3F of the 42-43 range
+        b = self.bot(f, ["patient_no_low"])
+        b.step(datetime(2026, 12, 26, 14, 0, tzinfo=timezone.utc))
+        self.assertEqual(b.acct["patient_no_low"].s["offers"], {})
+        self.assertEqual(b.errors, {})
 
     def test_every_strat_runs_on_a_normal_pass(self):
         b = self.bot(Fake(markets([5, 10, 25, 40, 30, 10])), list(B.STRATS) + ["forecast", "late_day"])

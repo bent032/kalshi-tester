@@ -24,6 +24,11 @@ Ten more strats are in `strats.py`. `run` in `config.json` lists the strats that
 | `patient_favorite` | Posts an offer 3¢ under the asking price on a 50 to 85¢ favorite and waits until noon. |
 | `follow_the_move` | 10am to 6pm, buys a range that rose 15¢ or more in two hours. |
 
+`patient_no_low` works differently: it posts offers instead of paying the asking price. On daily-low markets,
+9am to 1pm, it offers to buy No 1¢ above the best bid when that is 92 to 98¢, re-prices every hour, and only
+counts a fill when Kalshi's public trades show someone sold at that price. It skips a range if the rest-of-day
+forecast comes within 3°F of it.
+
 Hours are local standard time, because the official weather day ignores daylight saving.
 
 - **Settings:** `config.json`. Changing `round` restarts both strats at $1,000.
@@ -48,3 +53,11 @@ the strat lost about 26 cents per $1 bet. The late-day strat found few bets, too
 
 All 10 strats in `strats.py` lost money over Nov 8 to Dec 24 ($1,000 start, 10% bets, hourly prices).
 `fade_longshots` came closest to breaking even before the extra cost of a 1¢ worse price.
+
+## Search for a winning strat (Sep to Dec 2026, every real trade on 102 days)
+
+- Paying the asking price lost money at almost every price and hour, while the middle price was fair.
+- `patient_no_low`: $1,000 became $1,398 at 10% a bet (440 of 449 won), but only $1,004 on the 31 days that
+  were kept out of its design (72 of 75 won). Promising, not proven.
+- Buying No right after a reading rules a range out nearly always won, but only within about 2 minutes of
+  the reading. api.weather.gov showed hourly reports 36 to 62 minutes late.
