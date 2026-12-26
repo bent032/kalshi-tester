@@ -25,6 +25,7 @@
     "https://external-api.kalshi.com/trade-api/v2"
   ],
   "data_dir": "data",
+  "round": "round3",
   "momentum_weight": 0.0,
   "mode": "favorite",
   "model_min_prob": null,
@@ -63,299 +64,174 @@
   "calm_max_swing_cents": null,
   "min_line_distance": null,
   "adaptive": null,
+  "streak_length": null,
+  "max_fill_price_cents": null,
   "strategies": [
     {
-      "name": "baseline",
-      "description": "81c entry, 95c max, 70c stop loss, last 3 min",
-      "live": false,
-      "overrides": {}
-    },
-    {
-      "name": "no_stop",
-      "description": "same as baseline but NO stop loss (hold to the end)",
-      "overrides": {
-        "stop_loss_cents": 0
-      }
-    },
-    {
-      "name": "max_90",
-      "description": "same as baseline but 90c max entry",
-      "live": false,
-      "overrides": {
-        "max_entry_price_cents": 90
-      }
-    },
-    {
-      "name": "last_90s",
-      "description": "same as baseline but only enters in the last 90 seconds",
-      "live": false,
-      "overrides": {
-        "entry_window_seconds": 90
-      }
-    },
-    {
-      "name": "last_90s_nostop",
-      "description": "only enters in the last 90 seconds, NO stop loss",
-      "live": false,
-      "overrides": {
-        "entry_window_seconds": 90,
-        "stop_loss_cents": 0
-      }
-    },
-    {
-      "name": "btc_confirm",
-      "description": "baseline, but only buys if the coin-price model agrees >= 90%",
-      "live": false,
-      "overrides": {
-        "model_min_prob": 0.9
-      }
-    },
-    {
-      "name": "btc_predict",
-      "description": "model picks the side: buys when model odds beat the price by 5c+ (50-95c, no stop)",
-      "backtest": true,
-      "live": false,
-      "overrides": {
-        "mode": "predict",
-        "stop_loss_cents": 0
-      }
-    },
-    {
-      "name": "smart_size",
-      "description": "baseline, but bets 7.5-8% on risky trades and 10-12% on safe ones",
-      "live": false,
-      "overrides": {
-        "sizing": "smart"
-      }
-    },
-    {
-      "name": "underdog",
-      "description": "swingy markets: buys the cheap side at 3-15c, holds to the end (10%)",
-      "live": false,
-      "overrides": {
-        "mode": "underdog",
-        "stop_loss_cents": 0
-      }
-    },
-    {
-      "name": "underdog_tp2x",
-      "description": "underdog, sells when the price hits 2x what it paid",
-      "live": false,
-      "overrides": {
-        "mode": "underdog",
-        "stop_loss_cents": 0,
-        "take_profit_multiple": 2
-      }
-    },
-    {
-      "name": "underdog_tp3x",
-      "description": "underdog, sells when the price hits 3x what it paid",
-      "live": false,
-      "overrides": {
-        "mode": "underdog",
-        "stop_loss_cents": 0,
-        "take_profit_multiple": 3
-      }
-    },
-    {
-      "name": "underdog_tp4x",
-      "description": "underdog, sells when the price hits 4x what it paid",
-      "live": false,
-      "overrides": {
-        "mode": "underdog",
-        "stop_loss_cents": 0,
-        "take_profit_multiple": 4
-      }
-    },
-    {
-      "name": "underdog_tp5x",
-      "description": "underdog, sells when the price hits 5x what it paid",
-      "live": false,
-      "overrides": {
-        "mode": "underdog",
-        "stop_loss_cents": 0,
-        "take_profit_multiple": 5
-      }
-    },
-    {
-      "name": "underdog_tp6x",
-      "description": "underdog, sells when the price hits 6x what it paid",
-      "live": false,
-      "overrides": {
-        "mode": "underdog",
-        "stop_loss_cents": 0,
-        "take_profit_multiple": 6
-      }
-    },
-    {
-      "name": "underdog_tp8x",
-      "description": "underdog, sells when the price hits 8x what it paid",
-      "live": false,
-      "overrides": {
-        "mode": "underdog",
-        "stop_loss_cents": 0,
-        "take_profit_multiple": 8
-      }
-    },
-    {
-      "name": "underdog_tp50c",
-      "description": "underdog, sells when the price reaches 50c",
-      "live": false,
-      "overrides": {
-        "mode": "underdog",
-        "stop_loss_cents": 0,
-        "take_profit_cents": 50
-      }
-    },
-    {
-      "name": "underdog_tp80c",
-      "description": "underdog, sells when the price reaches 80c",
-      "live": false,
-      "overrides": {
-        "mode": "underdog",
-        "stop_loss_cents": 0,
-        "take_profit_cents": 80
-      }
-    },
-    {
-      "name": "underdog_small",
-      "description": "underdog with only 3% per trade",
-      "live": false,
-      "overrides": {
-        "mode": "underdog",
-        "stop_loss_cents": 0,
-        "stake_fraction": 0.03
-      }
-    },
-    {
-      "name": "model_stop",
-      "description": "baseline, but sells when the coin-price model drops below 60% (before Kalshi's price crashes) instead of the 70c stop",
-      "overrides": {
-        "model_stop_prob": 0.6,
-        "stop_loss_cents": 0
-      }
-    },
-    {
-      "name": "lag_snipe",
-      "description": "any time in the market: coin price jumps, Kalshi hasn't caught up -> buy, hold to the end",
-      "live": false,
-      "overrides": {
-        "mode": "lag",
-        "entry_window_seconds": 840,
-        "stop_loss_cents": 0
-      }
-    },
-    {
-      "name": "lag_scalp",
-      "description": "same entry as lag_snipe, but sells once Kalshi catches up: +6c profit, -6c stop, or 30s max (up to 5 trades per market)",
-      "live": false,
-      "overrides": {
-        "mode": "lag",
-        "scalp_target_cents": 6,
-        "scalp_stop_cents": 6,
-        "scalp_max_hold_seconds": 30,
-        "max_trades_per_market": 5,
-        "entry_window_seconds": 840,
-        "stop_loss_cents": 0
-      }
-    },
-    {
-      "name": "follow_btc",
-      "description": "ETH/SOL only: BTC jumps, this coin hasn't followed yet -> buy, scalp exits like lag_scalp",
-      "live": false,
-      "overrides": {
-        "mode": "follow_btc",
-        "scalp_target_cents": 6,
-        "scalp_stop_cents": 6,
-        "scalp_max_hold_seconds": 30,
-        "max_trades_per_market": 5,
-        "entry_window_seconds": 840,
-        "stop_loss_cents": 0
-      }
-    },
-    {
-      "name": "avoid_news",
-      "description": "baseline, but skips weekday news / market-open times (8:20-8:50, 9:20-9:50, 1:50-2:20, 3:50-4:10 NY)",
-      "live": false,
-      "overrides": {
-        "skip_times_et": [
-          [
-            "08:20",
-            "08:50"
-          ],
-          [
-            "09:20",
-            "09:50"
-          ],
-          [
-            "13:50",
-            "14:20"
-          ],
-          [
-            "15:50",
-            "16:10"
-          ]
-        ]
-      }
-    },
-    {
-      "name": "limit_entry",
-      "description": "baseline, but places a limit order 2c below the ask (cheaper, lower fee) and cancels if not filled in 15s",
-      "live": false,
-      "overrides": {
-        "limit_improve_cents": 2
-      }
-    },
-    {
       "name": "wait_10s",
-      "description": "baseline, but the price must stay at 81c+ for 10 seconds before buying; 65c stop",
-      "backtest": true,
+      "description": "buys a side at 81-95c in the last 3 min once the price has held for 10 seconds; 65c stop",
       "overrides": {
         "hold_seconds": 10,
-        "stop_loss_cents": 65
-      }
-    },
-    {
-      "name": "wait_model",
-      "description": "wait_10s, and the coin-price model must also be 90% sure",
-      "backtest": true,
-      "overrides": {
-        "hold_seconds": 10,
-        "stop_loss_cents": 65,
-        "model_min_prob": 0.9
-      }
-    },
-    {
-      "name": "calm_only",
-      "description": "baseline, but skips markets that swung more than 15c in the last minute; 65c stop",
-      "backtest": true,
-      "overrides": {
-        "calm_max_swing_cents": 15,
         "stop_loss_cents": 65
       }
     },
     {
       "name": "wait_10s_nostop",
       "description": "wait_10s with no stop loss (hold to the end)",
-      "backtest": true,
       "overrides": {
         "hold_seconds": 10,
         "stop_loss_cents": 0
       }
     },
     {
-      "name": "far_from_line",
-      "description": "baseline, but the coin must be well past the target for the time left; 65c stop",
-      "backtest": true,
+      "name": "wait_10s_55c",
+      "description": "wait_10s with a 55c stop",
       "overrides": {
-        "min_line_distance": 2,
+        "hold_seconds": 10,
+        "stop_loss_cents": 55
+      }
+    },
+    {
+      "name": "wait_10s_60c",
+      "description": "wait_10s with a 60c stop",
+      "overrides": {
+        "hold_seconds": 10,
+        "stop_loss_cents": 60
+      }
+    },
+    {
+      "name": "wait_10s_70c",
+      "description": "wait_10s with a 70c stop",
+      "overrides": {
+        "hold_seconds": 10,
+        "stop_loss_cents": 70
+      }
+    },
+    {
+      "name": "wait_10s_60c_last90",
+      "description": "wait_10s with a 60c stop, only buys in the last 90 seconds",
+      "overrides": {
+        "hold_seconds": 10,
+        "stop_loss_cents": 60,
+        "entry_window_seconds": 90
+      }
+    },
+    {
+      "name": "wait_10s_60c_sol",
+      "description": "wait_10s with a 60c stop, Solana only",
+      "overrides": {
+        "hold_seconds": 10,
+        "stop_loss_cents": 60,
+        "series": [
+          "KXSOL15M"
+        ]
+      }
+    },
+    {
+      "name": "wait_10s_60c_half",
+      "description": "wait_10s with a 60c stop and half-size bets (5%)",
+      "overrides": {
+        "hold_seconds": 10,
+        "stop_loss_cents": 60,
+        "stake_fraction": 0.05
+      }
+    },
+    {
+      "name": "wait_10s_max90",
+      "description": "wait_10s, but never pays over 90c",
+      "overrides": {
+        "hold_seconds": 10,
+        "stop_loss_cents": 65,
+        "max_entry_price_cents": 90
+      }
+    },
+    {
+      "name": "wait_20s",
+      "description": "wait_10s, but the price must hold for 20 seconds",
+      "overrides": {
+        "hold_seconds": 20,
         "stop_loss_cents": 65
       }
     },
     {
+      "name": "model_stop",
+      "description": "buys a side at 81-95c in the last 3 min; sells when the coin-price model drops below 60%",
+      "overrides": {
+        "stop_loss_cents": 0,
+        "model_stop_prob": 0.6
+      }
+    },
+    {
+      "name": "model_stop_wait10",
+      "description": "model_stop, but the price must hold for 10 seconds before buying",
+      "overrides": {
+        "stop_loss_cents": 0,
+        "model_stop_prob": 0.6,
+        "hold_seconds": 10
+      }
+    },
+    {
+      "name": "model_stop_90",
+      "description": "model_stop, but only buys when the model gives that side 90%+",
+      "overrides": {
+        "stop_loss_cents": 0,
+        "model_stop_prob": 0.6,
+        "model_min_prob": 0.9
+      }
+    },
+    {
+      "name": "last30_95",
+      "description": "last 30 seconds: buys a side the model gives 95%+ if it costs 97c or less, and holds",
+      "overrides": {
+        "entry_window_seconds": 30,
+        "entry_cutoff_seconds": 3,
+        "entry_threshold_cents": 50,
+        "max_entry_price_cents": 97,
+        "max_fill_price_cents": 97,
+        "model_min_prob": 0.95,
+        "stop_loss_cents": 0
+      }
+    },
+    {
+      "name": "last30_97",
+      "description": "last 30 seconds: buys a side the model gives 97%+ if it costs 95c or less, and holds",
+      "overrides": {
+        "entry_window_seconds": 30,
+        "entry_cutoff_seconds": 3,
+        "entry_threshold_cents": 50,
+        "max_entry_price_cents": 95,
+        "max_fill_price_cents": 95,
+        "model_min_prob": 0.97,
+        "stop_loss_cents": 0
+      }
+    },
+    {
+      "name": "streak3_ends",
+      "description": "the coin finished the same way 3 markets in a row: early in the next one, bets on the other side at 35-60c and holds",
+      "overrides": {
+        "mode": "streak",
+        "streak_length": 3,
+        "entry_window_seconds": 870,
+        "entry_cutoff_seconds": 600,
+        "entry_threshold_cents": 35,
+        "max_entry_price_cents": 60,
+        "stop_loss_cents": 0
+      }
+    },
+    {
+      "name": "leader_early",
+      "description": "buys the leading side at 70-80c with 7 to 3 minutes left; 50c stop",
+      "overrides": {
+        "entry_window_seconds": 420,
+        "entry_cutoff_seconds": 180,
+        "entry_threshold_cents": 70,
+        "max_entry_price_cents": 80,
+        "stop_loss_cents": 50
+      }
+    },
+    {
       "name": "adaptive",
-      "description": "counts warning points (price swing, news time, coin jump, wide spread); more points = higher entry price, longer wait, wider stop; 2+ points = no trade",
-      "backtest": true,
+      "description": "changes its entry price, wait and stop with market conditions, news times and coin jumps",
       "overrides": {
         "entry_threshold_cents": 78,
         "hold_seconds": 10,
@@ -395,6 +271,153 @@
           "stop_step_cents": 5,
           "skip_at_points": 2
         }
+      }
+    },
+    {
+      "name": "adaptive_wide_stop",
+      "description": "adaptive, with every stop 10c lower",
+      "overrides": {
+        "entry_threshold_cents": 78,
+        "hold_seconds": 10,
+        "stop_loss_cents": 0,
+        "adaptive": {
+          "swing_cents": [
+            15,
+            30
+          ],
+          "jump_z": 2,
+          "spread_cents": 1.5,
+          "news_times_et": [
+            [
+              "08:20",
+              "08:50"
+            ],
+            [
+              "09:20",
+              "09:50"
+            ],
+            [
+              "09:50",
+              "10:20"
+            ],
+            [
+              "13:50",
+              "14:20"
+            ],
+            [
+              "15:50",
+              "16:10"
+            ]
+          ],
+          "entry_step_cents": 3,
+          "hold_step_seconds": 5,
+          "stop_gap_cents": 40,
+          "stop_step_cents": 5,
+          "skip_at_points": 2
+        }
+      }
+    },
+    {
+      "name": "wait_model",
+      "description": "wait_10s, but the coin-price model must also give that side 90%+; 65c stop",
+      "overrides": {
+        "hold_seconds": 10,
+        "stop_loss_cents": 65,
+        "model_min_prob": 0.9
+      }
+    },
+    {
+      "name": "wait_model_exit70",
+      "description": "wait_model, but sells when the model drops below 70% instead of at a price stop",
+      "overrides": {
+        "hold_seconds": 10,
+        "stop_loss_cents": 0,
+        "model_min_prob": 0.9,
+        "model_stop_prob": 0.7
+      }
+    },
+    {
+      "name": "wait_model_60c_80",
+      "description": "wait_model with a 60c stop, and the model only has to give 80%+",
+      "overrides": {
+        "hold_seconds": 10,
+        "stop_loss_cents": 60,
+        "model_min_prob": 0.8
+      }
+    },
+    {
+      "name": "calm_only",
+      "description": "buys at 81-95c in the last 3 min, but skips markets that swung over 15c in the last minute; 65c stop",
+      "overrides": {
+        "calm_max_swing_cents": 15,
+        "stop_loss_cents": 65
+      }
+    },
+    {
+      "name": "calm_only_wait10",
+      "description": "calm_only, but the price must hold for 10 seconds; 60c stop",
+      "overrides": {
+        "calm_max_swing_cents": 15,
+        "stop_loss_cents": 60,
+        "hold_seconds": 10
+      }
+    },
+    {
+      "name": "baseline",
+      "description": "buys a side at 81-95c in the last 3 min; 70c stop",
+      "overrides": {}
+    },
+    {
+      "name": "no_stop",
+      "description": "baseline with no stop loss: holds every trade to the end",
+      "overrides": {
+        "stop_loss_cents": 0
+      }
+    },
+    {
+      "name": "max_90",
+      "description": "baseline, but never pays over 90c",
+      "overrides": {
+        "max_entry_price_cents": 90
+      }
+    },
+    {
+      "name": "last_90s_nostop",
+      "description": "baseline, but only buys in the last 90 seconds, with no stop loss",
+      "overrides": {
+        "entry_window_seconds": 90,
+        "stop_loss_cents": 0
+      }
+    },
+    {
+      "name": "smart_size",
+      "description": "baseline, but bets 7.5-8% on risky trades and 10-12% on safe ones",
+      "overrides": {
+        "sizing": "smart"
+      }
+    },
+    {
+      "name": "avoid_news",
+      "description": "baseline, but skips weekday news and market-open times (8:20-8:50, 9:20-9:50, 1:50-2:20, 3:50-4:10 New York)",
+      "overrides": {
+        "skip_times_et": [
+          [
+            "08:20",
+            "08:50"
+          ],
+          [
+            "09:20",
+            "09:50"
+          ],
+          [
+            "13:50",
+            "14:20"
+          ],
+          [
+            "15:50",
+            "16:10"
+          ]
+        ]
       }
     }
   ]

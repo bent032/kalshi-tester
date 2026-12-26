@@ -2,39 +2,69 @@
 
 Paper money only. The bot reads Kalshi's public market data and live coin prices from Coinbase (no API key, no account needed) and keeps pretend balances. It never sends real orders.
 
-## Versions tested side by side
+## Strats tested side by side
 
-**Trading now (8):** `wait_10s`, `wait_model`, `calm_only`, `wait_10s_nostop`, `far_from_line`, `adaptive`, `no_stop` and `model_stop`.
+**Round 3 (from Dec 26): 30 strats**, all started together. Each has its own $1,000 paper balance and its own folder in `data/round3/`, bets 10% of its cash per trade, and stops after 100 trades. Unless the table says otherwise, a strat trades the Bitcoin, Ethereum and Solana 15-min markets.
 
-The other 22 below lost money in the real round 1 test, so they were stopped on Dec 24 with `"live": false` in `config.json`. Their results are still in `data/`. Remove that line to start one again where it left off.
+**Price must hold first**
 
-Each version has its own $1,000 paper balance and its own folder in `data/`. They all trade the Bitcoin, Ethereum and Solana 15-min markets at the same time.
-
-**Favorite strategies** (buy the likely winner)
-
-| Version | What it does |
+| Strat | What it does |
 |---|---|
-| `baseline` | buys a side at 81-95c in the last 3 min, 70c stop loss, 10% per trade |
-| `no_stop` | baseline with no stop loss: holds every trade until the market ends |
-| `max_90` | baseline with a 90c max entry |
-| `last_90s` | baseline, but only buys in the last 90 seconds |
-| `last_90s_nostop` | last 90 seconds and no stop loss |
-| `btc_confirm` | baseline, but only buys if the coin-price model gives that side 90%+ |
+| `wait_10s` | buys a side at 81-95c in the last 3 min once the price has held for 10 seconds; 65c stop |
+| `wait_10s_nostop` | wait_10s with no stop loss (hold to the end) |
+| `wait_10s_55c` | wait_10s with a 55c stop |
+| `wait_10s_60c` | wait_10s with a 60c stop |
+| `wait_10s_70c` | wait_10s with a 70c stop |
+| `wait_10s_60c_last90` | wait_10s with a 60c stop, only buys in the last 90 seconds |
+| `wait_10s_60c_sol` | wait_10s with a 60c stop, Solana only |
+| `wait_10s_60c_half` | wait_10s with a 60c stop and half-size bets (5%) |
+| `wait_10s_max90` | wait_10s, but never pays over 90c |
+| `wait_20s` | wait_10s, but the price must hold for 20 seconds |
+
+**Sell when the model changes its mind**
+
+| Strat | What it does |
+|---|---|
+| `model_stop` | buys a side at 81-95c in the last 3 min; sells when the coin-price model drops below 60% |
+| `model_stop_wait10` | model_stop, but the price must hold for 10 seconds before buying |
+| `model_stop_90` | model_stop, but only buys when the model gives that side 90%+ |
+
+**Model must agree before buying**
+
+| Strat | What it does |
+|---|---|
+| `wait_model` | wait_10s, but the coin-price model must also give that side 90%+; 65c stop |
+| `wait_model_exit70` | wait_model, but sells when the model drops below 70% instead of at a price stop |
+| `wait_model_60c_80` | wait_model with a 60c stop, and the model only has to give 80%+ |
+
+**Adapts to conditions, or skips swingy markets**
+
+| Strat | What it does |
+|---|---|
+| `adaptive` | changes its entry price, wait and stop with market conditions, news times and coin jumps |
+| `adaptive_wide_stop` | adaptive, with every stop 10c lower |
+| `calm_only` | buys at 81-95c in the last 3 min, but skips markets that swung over 15c in the last minute; 65c stop |
+| `calm_only_wait10` | calm_only, but the price must hold for 10 seconds; 60c stop |
+
+**Baseline family** (from the first rounds)
+
+| Strat | What it does |
+|---|---|
+| `baseline` | buys a side at 81-95c in the last 3 min; 70c stop |
+| `no_stop` | baseline with no stop loss: holds every trade to the end |
+| `max_90` | baseline, but never pays over 90c |
+| `last_90s_nostop` | baseline, but only buys in the last 90 seconds, with no stop loss |
 | `smart_size` | baseline, but bets 7.5-8% on risky trades and 10-12% on safe ones |
-| `model_stop` | baseline, but sells when the coin-price model drops below 60%, before Kalshi's price crashes, instead of using the 70c stop |
 | `avoid_news` | baseline, but skips weekday news and market-open times (8:20-8:50, 9:20-9:50, 1:50-2:20, 3:50-4:10 New York) |
-| `limit_entry` | baseline, but places a limit order 2c below the asking price (cheaper, with a lower fee) and cancels it if it isn't filled in 15s |
 
-**Added Dec 24** (ended above $1,000 in the backtest)
+**New ideas**
 
-| Version | What it does |
+| Strat | What it does |
 |---|---|
-| `wait_10s` | baseline, but the price must stay at 81-95c for 10 seconds before buying, with a 65c stop |
-| `wait_model` | `wait_10s`, and the coin-price model must also give that side 90%+ |
-| `wait_10s_nostop` | `wait_10s` with no stop loss |
-| `calm_only` | baseline, but skips markets that swung more than 15c in the last minute, with a 65c stop |
-| `far_from_line` | baseline, but the coin must be well past the target for the time left, with a 65c stop (very few trades) |
-| `adaptive` | changes its entry price, wait and stop with conditions (below) |
+| `last30_95` | last 30 seconds: buys a side the model gives 95%+ if it costs 97c or less, and holds |
+| `last30_97` | last 30 seconds: buys a side the model gives 97%+ if it costs 95c or less, and holds |
+| `streak3_ends` | the coin finished the same way 3 markets in a row: early in the next one, bets on the other side at 35-60c and holds |
+| `leader_early` | buys the leading side at 70-80c with 7 to 3 minutes left; 50c stop |
 
 `adaptive` counts warning points each time it looks: price swing over 15c in the last minute (1) or over 30c (2), a weekday report or market-open time (1), a sudden coin jump (1), and a gap of more than 1.5c between the buy and sell price (1). The news times are fixed New York times; it does not read headlines.
 
@@ -44,25 +74,11 @@ Each version has its own $1,000 paper balance and its own folder in `data/`. The
 | 1 | 81-95c | 15s | 35c below entry |
 | 2+ | no trade | | |
 
-**Model and speed strategies**
+`adaptive_wide_stop` uses 40c and 45c below entry instead.
 
-| Version | What it does |
-|---|---|
-| `btc_predict` | the model picks the side: buys whenever the model's odds beat Kalshi's price by 5c or more (prices 50-95c, model 75%+, no stop) |
-| `lag_snipe` | at any time in the market: if the coin's real price jumps sharply and Kalshi hasn't caught up yet, buys and holds to the end |
-| `lag_scalp` | same entry as lag_snipe, but sells once Kalshi catches up: at +6c profit, at -6c, or after 30 seconds. Up to 5 trades per market |
-| `follow_btc` | Ethereum and Solana only: Bitcoin just jumped and this coin hasn't followed yet. Same scalp exits as lag_scalp |
+`streak3_ends` needs the results of the last three markets. The bot saves every result itself, and looks up the ones that finished between two runs. If one is missing, it doesn't bet.
 
-**Underdog strategies** (buy the cheap side in swingy markets)
-
-| Version | What it does |
-|---|---|
-| `underdog` | when the market moved 25c+ in the last minute, buys the cheap side at 3-15c and holds |
-| `underdog_tp2x` ... `underdog_tp8x` | underdog, but sells when the price hits 2x, 3x, 4x, 5x, 6x or 8x what it paid |
-| `underdog_tp50c`, `underdog_tp80c` | underdog, but sells when the price reaches 50c or 80c |
-| `underdog_small` | underdog with only 3% per trade |
-
-To add or change a version, edit the `strategies` list at the bottom of `config.json`. Results from earlier rule sets are in `data/run1_archive/`, `data/run2_archive/` and `data/run3_archive_stale_prices/`, `data/run4_archive_test/` and `data/run5_archive_test/` (runs 3-5 had data bugs, so don't trust them).
+To add or change a strat, edit the `strategies` list at the bottom of `config.json`. To start everyone at $1,000 again, change `round` in `config.json`: balances are kept in `data/<round>/`, so the old ones stay. Results of removed strats are in `data/` (rounds 1 and 2 and older test runs; runs 3-5 had data bugs, so don't trust them).
 
 ## The coin-price model
 
@@ -118,7 +134,7 @@ The comparison table shows both side by side, plus the difference (**slippage**)
 
 While it runs, the bot records every 15-min market (all 3 coins) once a second: Kalshi's prices, the live coin price, the target, and the model's odds. Files are `data/prices/prices_*.csv.gz`, and how each market ended goes in `data/prices/results.csv`. Recording continues even when every version is paused.
 
-`python backtest.py` replays all of it through the strategies marked `"backtest": true` in `config.json`: `wait_10s`, `wait_model`, `btc_predict`, `calm_only`, `wait_10s_nostop`, `far_from_line` and `adaptive`. Each starts with $1,000 and bets 10% of the cash it has at that moment, fees included, using the same entry and exit code as the live bot. It prints:
+`python backtest.py` replays all of it through every strat in `config.json`. Each starts with $1,000 and bets 10% of the cash it has at that moment, fees included, using the same entry and exit code as the live bot. It prints:
 
 1. **Results**: trades, win rate, end balance, biggest drop, and the same strategy started fresh on only the first 60% or last 40% of the time.
 2. **Model accuracy**: when the model says 80-90% YES, how often YES really won, next to Kalshi's own price.
@@ -128,7 +144,6 @@ Prices are saved once a second, so quick dips in between are missing. The backte
 ```
 python backtest.py --series KXBTC15M     # Bitcoin only
 python backtest.py --trades wait_10s     # every trade one strategy made
-python backtest.py --all                 # the other versions too, stopped ones included (not the lag, BTC-follow or limit-order ones)
 ```
 
 ## On GitHub
@@ -170,7 +185,7 @@ python backtest.py         # backtest recorded prices
 
 ## Output files
 
-Each version's folder (`data/baseline/` and so on) holds:
+Each version's folder (`data/round3/baseline/` and so on) holds:
 
 - `trades.csv`: every closed trade with side, entry, exit, how it ended (settled win or loss, stop loss, model stop, take profit, scalp profit, scalp stop or scalp timeout), P&L and balance.
 - `decisions.csv`: every decision and the reason for it.

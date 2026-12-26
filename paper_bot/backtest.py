@@ -1,6 +1,6 @@
 """
 Backtester: replays the second-by-second prices the bot recorded (data/prices/*.csv.gz)
-through the strategies marked "backtest": true in config.json.
+through every strategy in config.json.
 
 Each strategy starts with $1,000 and bets its normal share (10%) of the cash it has at that
 moment, in time order, so bets shrink after losses and money in open trades can't be used twice.
@@ -9,7 +9,6 @@ Entries and exits use the same code as the live bot (signals.py).
   python backtest.py                       results, early vs later markets, model accuracy
   python backtest.py --series KXBTC15M     one coin only
   python backtest.py --trades wait_10s     list one strategy's trades
-  python backtest.py --all                 the other versions too, stopped ones included (not lag, BTC-follow or limit orders)
 
 Two corrections, both measured on the live round 1 trades (Dec 21-24):
   - Prices are saved once a second, but the live bot looks more often and catches quick dips in
@@ -22,6 +21,7 @@ import csv
 import glob
 import gzip
 import math
+import multiprocessing
 import os
 import random
 from collections import defaultdict
@@ -77,12 +77,16 @@ def load(prices_dir, series=None):
                         num(r.get("model_p")), num(r.get("spot")), num(r.get("target"))))
         except (EOFError, OSError):
             pass  # a run that was cancelled mid-write: keep what was read
+    ended = {(r["series"], bot.parse_time(r["close_time"]).timestamp()): r["result"] for r in results.values()}
     markets = {}
     for t, rows in ticks.items():
         if t in results:
             rows.sort(key=lambda x: -x[0])
+            s, close = results[t]["series"], results[t]["close_time"]
+            t0 = bot.parse_time(close).timestamp()
             markets[t] = (rows, results[t]["result"],
-                          {"series": results[t]["series"], "close_time": results[t]["close_time"]})
+                          {"series": s, "close_time": close,
+                           "prev_results": [ended.get((s, t0 - 900 * k)) for k in range(1, 6)]})
     return markets
 
 
@@ -137,7 +141,8 @@ def model_p(row):
 def info_at(rows, i, cfg, cache):
     """What the live bot would have known at rows[i]."""
     if i not in cache:
-        cache[i] = {"model_p": model_p(rows[i]), "swing": swing(rows, i), "line_z": None}
+        cache[i] = {"model_p": model_p(rows[i]), "swing": swing(rows, i), "line_z": None,
+                    "prev_results": cache.get("prev_results")}
     if cfg.get("min_line_distance") and cache[i]["line_z"] is None and len(rows[i]) > 4:
         hist = [(-r[0], r[3]) for r in rows[max(0, i - 320):i + 1] if r[3]]
         cache[i]["line_z"] = sig.line_distance(hist, rows[i][4], 0, -rows[i][0])
@@ -239,8 +244,9 @@ def run_strategy(markets, cfg, keep=lambda info: True, caches=None):
         rng = random.Random(run) if random_dips else None
         trades = []
         for t, (rows, result, info) in markets.items():
-            if not keep(info):
+            if not keep(info) or info["series"] not in cfg["series"]:
                 continue
+            caches[t]["prev_results"] = info["prev_results"]
             close = bot.parse_time(info["close_time"])
             if sig.in_skip_window(close, cfg.get("skip_times_et")):
                 continue
@@ -280,41 +286,46 @@ def calibration(markets):
 
 
 
+def full_early_late(cfg):
+    """Results on all markets, the early 60% and the later 40% (runs in a worker process)."""
+    markets, split = WORK
+    caches = defaultdict(dict)
+    return (cfg["name"], run_strategy(markets, cfg, caches=caches),
+            run_strategy(markets, cfg, lambda i: i["close_time"] < split, caches),
+            run_strategy(markets, cfg, lambda i: i["close_time"] >= split, caches))
+
+
 def main():
+    global WORK
     ap = argparse.ArgumentParser(description="Backtest on recorded Kalshi prices")
     ap.add_argument("--series", help="only these coins, e.g. KXBTC15M,KXETH15M")
     ap.add_argument("--trades", help="list every trade for one strategy")
-    ap.add_argument("--all", action="store_true", help="the other versions too")
     ap.add_argument("--top", type=int, default=99, help="show only the best N")
     ap.add_argument("--data", default=os.path.join(HERE, "data", "prices"))
     a = ap.parse_args()
 
     base = bot.load_config()
-    marked = {s["name"] for s in base["strategies"] if s.get("backtest")}
-    cfgs = [c for c in bot.build_strategies(base, stopped=True) if a.all or c["name"] in marked or c["name"] == a.trades]
+    cfgs = bot.build_strategies(base)
     # not supported here: lag and BTC-follow versions, resting limit orders
-    cfgs = [c for c in cfgs if c["mode"] in ("favorite", "predict", "underdog") and not c["limit_improve_cents"]]
+    cfgs = [c for c in cfgs if c["mode"] in ("favorite", "predict", "underdog", "streak") and not c["limit_improve_cents"]]
     markets = load(a.data, a.series.split(",") if a.series else None)
     if not markets:
         print("No recorded markets with results yet. Let the bot run for a while first.")
         return
-    caches = defaultdict(dict)
     if a.trades:
         for c in cfgs:
             if c["name"] == a.trades:
                 print(f"\n{'close (UTC)':<22}{'coin':<10}{'secs':>5}{'side':>5}{'entry':>7}{'exit':>7} {'how':<14}{'bet':>9}{'P&L':>9}{'balance':>10}")
-                for t in run_strategy(markets, c, caches=caches)["trades"]:
+                for t in run_strategy(markets, c)["trades"]:
                     print(f"{t['close_time']:<22}{t['series']:<10}{t['secs_left']:>5.0f}{t['side']:>5}{t['entry']:>7g}"
                           f"{t['exit']:>7g} {t['how']:<14}{t['bet']:>9.2f}{t['pnl']:>+9.2f}{t['balance']:>10.2f}")
         return
 
     closes = sorted({info["close_time"] for _, _, info in markets.values()})
     split = closes[int(len(closes) * 0.6)]
-    rows = []
-    for c in cfgs:
-        rows.append((c["name"], run_strategy(markets, c, caches=caches),
-                     run_strategy(markets, c, lambda i: i["close_time"] < split, caches),
-                     run_strategy(markets, c, lambda i: i["close_time"] >= split, caches)))
+    WORK = markets, split
+    with multiprocessing.get_context("fork").Pool() as pool:     # one strategy per CPU core
+        rows = pool.map(full_early_late, cfgs, chunksize=1)
     rows.sort(key=lambda r: -r[1]["end"])
     print(f"\n=== BACKTEST: {len(markets)} recorded markets, ${START:,.0f} start, bets are a share of the balance, fees included ===")
     print(f"{'strategy':<18}{'trades':>7}{'win %':>7}{'end balance':>13}{'biggest drop':>14}{'early 60%':>11}{'later 40%':>11}")
@@ -322,7 +333,7 @@ def main():
         print(f"{name:<18}{len(r['trades']):>7}{r['win']:>6.0f}%{r['end']:>13,.2f}{r['drop']:>13.0f}%"
               f"{early['end']:>11,.0f}{later['end']:>11,.0f}")
     print("early / later: the same strategy starting from $1,000 on only the first 60% or last 40% of the time.")
-    print("Honest check: these strategies were picked using the Dec 21-24 markets, so only markets recorded")
+    print("Honest check: these strategies were picked using the Dec 21-25 markets, so only markets recorded")
     print("after that are a fair test. Even corrected, this tends to come out higher than live trading.")
     calibration(markets)
     print()

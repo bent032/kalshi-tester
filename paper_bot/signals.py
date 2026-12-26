@@ -362,6 +362,17 @@ def decide(cfg, q, info, pick_entry):
         edge, side, ask, sp = best
         return side, f"model says {side} {sp:.0%} vs price {ask}c (edge {edge:.0f}c)", stake
 
+    if mode == "streak":
+        # The coin finished the same way `streak_length` markets in a row: bet that it ends.
+        prev = (info.get("prev_results") or [])[:cfg["streak_length"]]
+        if len(prev) < cfg["streak_length"] or None in prev or len(set(prev)) > 1:
+            return None, f"no streak (last results: {', '.join(str(p) for p in prev) or 'unknown'})", stake
+        side = "no" if prev[0] == "yes" else "yes"
+        ask = q.get(f"{side}_ask")
+        if ask is None or not (cfg["entry_threshold_cents"] <= ask <= cfg["max_entry_price_cents"]):
+            return None, f"{side} price {ask}c out of range", stake
+        return side, f"{len(prev)} {prev[0]} in a row: bet {side} @ {ask}c", stake
+
     # "favorite" (the original strategy), optionally filtered / sized by the model
     side, reason = pick_entry(q, cfg)
     if not side:

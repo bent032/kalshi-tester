@@ -55,19 +55,21 @@ def load_config(path=None):
     return cfg
 
 
-def build_strategies(base, stopped=False):
+def strategy_dir(base, name):
+    """data/<round>/<name>. A new round gives every strategy a fresh $1,000 and keeps the old results."""
+    return os.path.join(base["data_dir"], base.get("round") or "", name)
+
+
+def build_strategies(base):
     """One config per strategy: base settings + that strategy's overrides,
-    each with its own data folder (data/<name>/).
-    Strategies with "live": false are left out unless stopped=True (tests and backtest)."""
+    each with its own data folder."""
     out = []
     for s in base.get("strategies") or [{"name": "main", "overrides": {}}]:
-        if not s.get("live", True) and not stopped:
-            continue
         c = {k: v for k, v in base.items() if k != "strategies"}
         c.update(s.get("overrides", {}))
         c["name"] = s["name"]
         c["description"] = s.get("description", "")
-        c["data_dir"] = os.path.join(base["data_dir"], s["name"])
+        c["data_dir"] = strategy_dir(base, s["name"])
         os.makedirs(c["data_dir"], exist_ok=True)
         out.append(c)
     return out
@@ -413,6 +415,14 @@ class KalshiData:
         data = self._get("/markets", {"series_ticker": series_ticker,
                                       "status": "open", "limit": 100})
         return data.get("markets", [])
+
+    def recent_results(self, series_ticker, hours=2):
+        """[(ticker, close time, yes/no)] for markets that finished in the last few hours."""
+        t = int(time.time())
+        data = self._get("/markets", {"series_ticker": series_ticker, "limit": 100,
+                                      "min_close_ts": t - int(hours * 3600), "max_close_ts": t})
+        return [(m["ticker"], m["close_time"], m["result"].lower()) for m in data.get("markets", [])
+                if (m.get("result") or "").lower() in ("yes", "no")]
 
     def market(self, ticker):
         return self._get(f"/markets/{urllib.parse.quote(ticker)}").get("market", {})
@@ -779,7 +789,10 @@ class Bot:
         if self.cfg.get("realistic_fills"):
             try:
                 book = self.data.orderbook(ticker)
-                n, avg = walk_buy(book, side, budget, ask + self.cfg["max_entry_slippage_cents"])
+                limit = ask + self.cfg["max_entry_slippage_cents"]
+                if self.cfg.get("max_fill_price_cents"):
+                    limit = max(ask, min(limit, self.cfg["max_fill_price_cents"]))
+                n, avg = walk_buy(book, side, budget, limit)
                 if n:
                     return n, avg
             except Exception:
@@ -966,17 +979,47 @@ class PriceRecorder:
         self.path = os.path.join(self.dir, f"prices_{now_utc():%Y%m%dT%H%M%SZ}.csv.gz")
         self.results_path = os.path.join(self.dir, "results.csv")
         self.done = set()
+        self.results = {}   # (series, close epoch) -> yes/no, for the streak strategy
+        self.found = []     # results looked up in the background, saved by tick()
         if os.path.exists(self.results_path):
             with open(self.results_path) as f:
-                self.done = {r["ticker"] for r in csv.DictReader(f)}
+                for r in csv.DictReader(f):
+                    self.done.add(r["ticker"])
+                    self.results[(r["series"], parse_time(r["close_time"]).timestamp())] = r["result"]
         else:
             with open(self.results_path, "w", newline="") as f:
                 csv.writer(f).writerow(["ticker", "series", "close_time", "result"])
         self.buf, self.header_written = [], False
         self.pending, self.last_poll, self.last_flush = {}, {}, time.time()
 
+    def save_result(self, ticker, series, close_s, res):
+        if ticker in self.done:
+            return
+        with open(self.results_path, "a", newline="") as f:
+            csv.writer(f).writerow([ticker, series, close_s, res])
+        self.done.add(ticker)
+        self.results[(series, parse_time(close_s).timestamp())] = res
+
+    def catch_up(self, times=(0, 60, 180)):
+        """Results of markets that finished between two runs (streaks need every one).
+        Runs in the background; tick() saves what it finds."""
+        source = getattr(self.data, "inner", self.data)
+
+        def look():
+            for wait in times:
+                time.sleep(wait)
+                for series in self.series:
+                    try:
+                        self.found += [(t, series, c, r) for t, c, r in source.recent_results(series)]
+                    except Exception as e:
+                        say(f"could not look up recent results for {series}: {e}")
+        import threading
+        threading.Thread(target=look, daemon=True).start()
+
     def tick(self):
         now = now_utc()
+        while self.found:
+            self.save_result(*self.found.pop())
         for series in self.series:
             for m in self.data.open_markets(series):
                 close = parse_time(m.get("close_time"))
@@ -1003,6 +1046,7 @@ class PriceRecorder:
                     st["line_z"] = (sig.line_distance(self.feed.history(coin), target, close.timestamp(), ep)
                                     if spot is not None else None)
                     st["is_btc"] = series == "KXBTC15M"
+                    st["market"] = (series, close.timestamp())
                     if self.feed and spot is not None:
                         z = sig.jump_z(self.feed.history(coin), ep)
                         st["jump_z"] = z
@@ -1025,9 +1069,7 @@ class PriceRecorder:
             self.last_poll[ticker] = time.time()
             res = (self.data.market(ticker).get("result") or "").lower()
             if res in ("yes", "no"):
-                with open(self.results_path, "a", newline="") as f:
-                    csv.writer(f).writerow([ticker, series, close_s, res])
-                self.done.add(ticker)
+                self.save_result(ticker, series, close_s, res)
                 del self.pending[ticker]
             elif (now - close).total_seconds() > 3600:
                 del self.pending[ticker]   # give up after an hour
@@ -1041,7 +1083,9 @@ class PriceRecorder:
         now = now_utc().timestamp()
         mids = [(t, x) for t, x in st["mids"] if x is not None]
         then = [x for t, x in mids if t <= now - 5]
+        series, close = st.get("market") or (None, 0)
         return {"model_p": st.get("model_p"),
+                "prev_results": [self.results.get((series, close - 900 * k)) for k in range(1, 6)],
                 "line_z": st.get("line_z"),
                 "swing": sig.swing(st["mids"], now),
                 "jump_z": st.get("jump_z"),
@@ -1287,6 +1331,8 @@ def main():
         stream = sig.CoinbaseStream([sig.coin_for(x) for x in base["series"]])
     recorder = PriceRecorder(base, data, sig.SpotFeed(stream=stream))
     bots = [Bot(c, data=data, state=recorder) for c in cfgs]
+    if not a.report:
+        recorder.catch_up()
     if a.report:
         compare(bots)
         return

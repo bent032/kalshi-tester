@@ -18,6 +18,19 @@ def make_cfg(tmp):
     return cfg
 
 
+# Rule sets that no longer trade, kept only to test the engine options they use.
+OLD = [
+    {"name": "last_90s", "overrides": {"entry_window_seconds": 90}},
+    {"name": "far_from_line", "overrides": {"min_line_distance": 2, "stop_loss_cents": 65}},
+]
+
+
+def named(base, name):
+    """One strategy by name, from config.json or the rule sets above."""
+    return next(c for c in bot.build_strategies(dict(base, strategies=base["strategies"] + OLD))
+                if c["name"] == name)
+
+
 class FakeData:
     """Pretend Kalshi: one market whose prices we control."""
     def __init__(self, close_time):
@@ -177,7 +190,8 @@ class StrategyTests(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.mkdtemp()
         base = make_cfg(self.tmp)
-        self.cfgs = {c["name"]: c for c in bot.build_strategies(base, stopped=True)}
+        self.cfgs = {n: named(base, n) for n in ("baseline", "no_stop", "max_90", "last_90s", "calm_only",
+                                                 "smart_size", "avoid_news")}
         self.start = datetime(2026, 12, 21, 15, 0, tzinfo=timezone.utc)
         self.close = self.start + timedelta(minutes=15)
         self.clock = Clock(self.start)
@@ -197,15 +211,21 @@ class StrategyTests(unittest.TestCase):
         for b in self.bots.values():
             b.step()
 
-    def test_four_strategies_with_own_folders(self):
-        self.assertTrue({"baseline", "no_stop", "max_90", "last_90s", "last_90s_nostop", "btc_confirm",
-                         "btc_predict", "smart_size", "underdog", "underdog_tp2x", "underdog_tp3x", "underdog_tp4x",
-                         "underdog_tp5x", "underdog_tp6x", "underdog_tp8x", "underdog_tp50c", "underdog_tp80c",
-                         "underdog_small", "wait_10s", "wait_model", "calm_only",
-                         "wait_10s_nostop", "far_from_line"} <= set(self.cfgs))
-        self.assertEqual(len({c["data_dir"] for c in self.cfgs.values()}), len(self.cfgs))
-        self.assertEqual(self.cfgs["baseline"]["max_entry_price_cents"], 95)
-        self.assertEqual(self.cfgs["max_90"]["max_entry_price_cents"], 90)
+    def test_live_list(self):
+        cfgs = {c["name"]: c for c in bot.build_strategies(make_cfg(self.tmp))}
+        self.assertEqual(set(cfgs), {
+            "wait_10s", "wait_10s_nostop", "wait_10s_55c", "wait_10s_60c", "wait_10s_70c", "wait_10s_60c_last90",
+            "wait_10s_60c_sol", "wait_10s_60c_half", "wait_10s_max90", "wait_20s", "model_stop",
+            "model_stop_wait10", "model_stop_90", "last30_95", "last30_97", "streak3_ends", "leader_early",
+            "adaptive", "adaptive_wide_stop", "wait_model", "wait_model_exit70", "wait_model_60c_80",
+            "calm_only", "calm_only_wait10",
+            "baseline", "no_stop", "max_90", "last_90s_nostop", "smart_size", "avoid_news"})
+        self.assertEqual({c["data_dir"] for c in cfgs.values()},
+                         {os.path.join(self.tmp, "round3", n) for n in cfgs})
+        # a setting only counts if the engine knows it: every override must exist in the base settings
+        base = make_cfg(self.tmp)
+        for s in base["strategies"]:
+            self.assertLessEqual(set(s["overrides"]), set(base))
 
     def test_same_market_different_choices(self):
         # 150s left, yes ask 93: baseline + no_stop buy; max_90 (cap) and last_90s (too early) don't
@@ -214,7 +234,7 @@ class StrategyTests(unittest.TestCase):
         self.step_all()
         held = {n for n, b in self.bots.items() if b.acct.s["positions"]}
         # no coin-price data in this test, so model/underdog versions don't buy
-        self.assertEqual(held, {"baseline", "no_stop", "smart_size", "model_stop", "avoid_news", "calm_only"})
+        self.assertEqual(held, {"baseline", "no_stop", "calm_only", "smart_size", "avoid_news"})
         self.bots = {n: self.bots[n] for n in ("baseline", "no_stop", "max_90", "last_90s")}
         # price crashes to 50: baseline stops out, no_stop keeps holding
         self.at(120)
@@ -277,7 +297,7 @@ class RecorderAndBacktestTests(unittest.TestCase):
         self.assertEqual(len(markets), 1)
         rows, result, info = markets["KXBTC15M-TEST"]
         self.assertEqual((len(rows), result), (6, "yes"))
-        cfgs = {c["name"]: c for c in bot.build_strategies(self.base, stopped=True)}
+        cfgs = {n: named(self.base, n) for n in ("baseline", "no_stop", "last_90s")}
         stop70 = backtest.simulate(rows, result, cfgs["baseline"])
         self.assertEqual((stop70["entry"], stop70["how"], stop70["exit"]), (90, "stop_loss", 60))
         self.assertEqual(backtest.simulate(rows, result, cfgs["no_stop"])["how"], "settled_win")
@@ -307,7 +327,7 @@ class FilterTests(unittest.TestCase):
 
     def cfg(self, name):
         with open(os.path.join(bot.HERE, "config.json")) as f:
-            return {c["name"]: c for c in bot.build_strategies(dict(json.load(f), data_dir=tempfile.gettempdir()), stopped=True)}[name]
+            return named(dict(json.load(f), data_dir=tempfile.gettempdir()), name)
 
     def test_hold_skips_spike(self):
         import backtest
@@ -382,7 +402,7 @@ class FilterTests(unittest.TestCase):
         clock = Clock(close)
         orig, bot.now_utc = bot.now_utc, clock
         try:
-            cfg = {c["name"]: c for c in bot.build_strategies(make_cfg(tmp))}["adaptive"]
+            cfg = named(make_cfg(tmp), "adaptive")
             data = FakeData(close)
             b = bot.Bot(cfg, data=data)
             data.set(90, 89)
@@ -401,18 +421,71 @@ class FilterTests(unittest.TestCase):
             bot.now_utc = orig
             shutil.rmtree(tmp)
 
-    def test_stopped_versions_do_not_trade(self):
-        tmp = tempfile.mkdtemp()
-        live = {c["name"] for c in bot.build_strategies(make_cfg(tmp))}
-        self.assertEqual(live, {"no_stop", "model_stop", "wait_10s",
-                                "wait_model", "calm_only", "wait_10s_nostop", "far_from_line", "adaptive"})
-        shutil.rmtree(tmp)
+    def test_last_30_seconds(self):
+        import signals as sig
+        cfg = self.cfg("last30_95")
+        q = {"yes_ask": 96, "yes_bid": 95, "no_ask": 5, "no_bid": 4}
+        self.assertEqual(sig.decide(cfg, q, {"model_p": 0.96}, bot.pick_entry)[0], "yes")
+        self.assertIsNone(sig.decide(cfg, q, {"model_p": 0.94}, bot.pick_entry)[0])
+        self.assertIsNone(sig.decide(cfg, q, {}, bot.pick_entry)[0])
+        self.assertIsNone(sig.decide(self.cfg("last30_97"), q, {"model_p": 0.98}, bot.pick_entry)[0])   # over 95c
+        import backtest
+        rows = [(s, dict(q), 0.97, None, None) for s in range(60, 0, -1)]
+        self.assertEqual(backtest.simulate(rows, "yes", cfg)["secs_left"], 30)
 
-    def test_only_the_profitable_strategies_are_backtested(self):
-        with open(os.path.join(bot.HERE, "config.json")) as f:
-            marked = {s["name"] for s in json.load(f)["strategies"] if s.get("backtest")}
-        self.assertEqual(marked, {"wait_10s", "wait_model", "btc_predict", "calm_only",
-                                  "wait_10s_nostop", "far_from_line", "adaptive"})
+    def test_streak_bets_against_three_in_a_row(self):
+        import signals as sig
+        cfg = self.cfg("streak3_ends")
+        q = {"yes_ask": 52, "yes_bid": 51, "no_ask": 49, "no_bid": 48}
+
+        def side(*prev, q=q):
+            return sig.decide(cfg, q, {"prev_results": list(prev)}, bot.pick_entry)[0]
+        self.assertEqual(side("yes", "yes", "yes", "no", None), "no")
+        self.assertEqual(side("no", "no", "no"), "yes")
+        self.assertIsNone(side("yes", "yes", "no"))
+        self.assertIsNone(side("yes", None, "yes"))              # a result is missing: don't guess
+        self.assertIsNone(side("yes", "yes"))
+        self.assertIsNone(side("yes", "yes", "yes", q=dict(q, no_ask=61)))
+        self.assertIsNone(sig.decide(cfg, q, {}, bot.pick_entry)[0])
+
+    def test_one_coin_strategy(self):
+        import backtest
+        row = [(s, {"yes_ask": 90, "yes_bid": 89, "no_ask": 11, "no_bid": 10}, None, None, None)
+               for s in range(180, 0, -1)]
+        markets = {s: (row, "yes", {"series": s, "close_time": "2026-12-21T15:00:00Z", "prev_results": []})
+                   for s in ("KXBTC15M", "KXSOL15M")}
+        count = lambda n: len(backtest.run_strategy(markets, self.cfg(n))["trades"])
+        self.assertEqual((count("wait_10s_60c"), count("wait_10s_60c_sol")), (2, 1))
+        self.assertEqual(self.cfg("wait_10s_60c_sol")["series"], ["KXSOL15M"])
+
+    def test_recorder_knows_previous_results(self):
+        tmp = tempfile.mkdtemp()
+        close = datetime(2026, 12, 21, 15, 0, tzinfo=timezone.utc)
+        orig, bot.now_utc = bot.now_utc, Clock(close - timedelta(seconds=800))
+        try:
+            base = make_cfg(tmp)
+            base["series"] = ["KXBTC15M"]
+            data = FakeData(close)
+            data.set(50, 49)
+            iso = lambda k: (close - timedelta(minutes=15 * k)).strftime("%Y-%m-%dT%H:%M:%SZ")
+            rec = bot.PriceRecorder(base, data)
+            rec.save_result("A", "KXBTC15M", iso(2), "yes")
+            data.recent_results = lambda series: [("A", iso(2), "yes"), ("B", iso(1), "yes"), ("C", iso(3), "yes")]
+            rec.catch_up(times=(0,))
+            for _ in range(100):
+                if len(rec.found) == 3:
+                    break
+                time.sleep(0.02)
+            rec.tick()
+            self.assertEqual(rec.info("KXBTC15M-TEST")["prev_results"], ["yes", "yes", "yes", None, None])
+            again = bot.PriceRecorder(base, data)                    # next run reads them from the file
+            again.tick()
+            self.assertEqual(again.info("KXBTC15M-TEST")["prev_results"][:3], ["yes"] * 3)
+            with open(rec.results_path) as f:
+                self.assertEqual(len(f.readlines()), 4)              # header + one line per market
+        finally:
+            bot.now_utc = orig
+            shutil.rmtree(tmp)
 
     def test_pauses_off_when_zero(self):
         tmp = tempfile.mkdtemp()
@@ -927,24 +1000,23 @@ class LiveStatusTests(unittest.TestCase):
     def test_balances_count_open_trades_and_change_this_run(self):
         import live_status
         tmp = tempfile.mkdtemp()
-        os.makedirs(os.path.join(tmp, "no_stop"))
-        with open(os.path.join(tmp, "no_stop", "paper_state.json"), "w") as f:
+        os.makedirs(os.path.join(tmp, "round3", "model_stop"))
+        with open(os.path.join(tmp, "round3", "model_stop", "paper_state.json"), "w") as f:
             json.dump({"balance": 950.0, "positions": [{"cost": 99.0, "entry_fee": 1.0}],
                        "trades": [{"pnl": 60.0}, {"pnl": -10.0}]}, f)
         rows = {v["name"]: v for v in live_status.balances(tmp)}
-        self.assertEqual(rows["no_stop"], {"name": "no_stop", "balance": 1050.0, "trades": 2, "wins": 1,
+        self.assertEqual(rows["model_stop"], {"name": "model_stop", "balance": 1050.0, "trades": 2, "wins": 1,
                                            "open_trades": 1})
-        self.assertEqual(rows["adaptive"]["balance"], 1000.0)          # no trades yet
-        self.assertNotIn("baseline", rows)                             # stopped version
-        orig, live_status.balances = live_status.balances, lambda: [dict(rows["no_stop"])]
+        self.assertEqual(rows["wait_20s"]["balance"], 1000.0)          # no trades yet
+        orig, live_status.balances = live_status.balances, lambda: [dict(rows["model_stop"])]
         try:
             st = live_status.status({"started": "a", "ends_about": "b",
-                                     "versions": {"no_stop": {"balance": 1020.0, "trades": 1}}})
+                                     "versions": {"model_stop": {"balance": 1020.0, "trades": 1}}})
         finally:
             live_status.balances = orig
             shutil.rmtree(tmp)
         self.assertEqual((st["versions"][0]["change_this_run"], st["versions"][0]["trades_this_run"]), (30.0, 1))
-        self.assertIn("| no_stop | $1,050.00 | +30.00 | 2 | 1 | 1 |", live_status.table(st))
+        self.assertIn("| model_stop | $1,050.00 | +30.00 | 2 | 1 | 1 |", live_status.table(st))
 
 
 class TakeProfitTests(unittest.TestCase):

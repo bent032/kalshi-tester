@@ -27,11 +27,11 @@ def now():
 
 def balances(data_dir=None):
     base = bot.load_config()
+    if data_dir:
+        base["data_dir"] = data_dir
     out = []
     for s in base["strategies"]:
-        if not s.get("live", True):
-            continue
-        path = os.path.join(data_dir or base["data_dir"], s["name"], "paper_state.json")
+        path = os.path.join(bot.strategy_dir(base, s["name"]), "paper_state.json")
         try:
             with open(path) as f:
                 st = json.load(f)
