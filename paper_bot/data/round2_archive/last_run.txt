@@ -2,7 +2,6 @@ Last run of round 2 (Dec 26, 01:58 to 04:12 UTC). It was cancelled early and its
 folders here stop at the run before it. These are its trades and the final balances, from the run's log.
 
 TRADES
-[2026-12-21 15:13:00Z] [main] HALTED: paused: 3 losses in a row (run with --resume)
 [2026-12-26 01:59:10Z] [wait_model] BUY KXBTC15M-26DEC252100-00 NO x105 @ 94.3c (cost $99.02 + fee $0.40) | cash $894.63
 [2026-12-26 02:00:40Z] [wait_model] SETTLED KXBTC15M-26DEC252100-00 NO -> result NO | P&L $+5.58 | balance $999.63
 [2026-12-26 02:12:10Z] [wait_model] BUY KXBTC15M-26DEC252115-15 NO x109 @ 91.33c (cost $99.55 + fee $0.61) | cash $899.47
