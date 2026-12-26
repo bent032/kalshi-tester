@@ -1,30 +1,30 @@
 {
-  "run_started": "2026-12-25T14:53:12+00:00",
-  "run_ended": "2026-12-25T20:23:12+00:00",
+  "run_started": "2026-12-25T20:25:47+00:00",
+  "run_ended": "2026-12-26T01:55:47+00:00",
   "kalshi": {
-    "ticks": 79164,
-    "book_reads": 274662,
-    "live_reads": 234221,
+    "ticks": 79151,
+    "book_reads": 274888,
+    "live_reads": 234814,
     "book_errors": 0,
-    "live_share": 0.853,
+    "live_share": 0.854,
     "avg_book_age_s": 0.09,
     "last_error": null,
     "batch_order_books_allowed": true,
-    "kalshi_requests": 89520,
-    "avg_request_ms": 80
+    "kalshi_requests": 91933,
+    "avg_request_ms": 75
   },
   "reaction": {
-    "checks": 79164,
+    "checks": 79151,
     "ms_between_checks_typical": 250,
     "ms_between_checks_p99": 250,
-    "ms_between_checks_worst": 341,
-    "ms_work_typical": 68,
-    "ms_work_p99": 218,
-    "checks_started_early_by_coin_jump": 11
+    "ms_between_checks_worst": 763,
+    "ms_work_typical": 62,
+    "ms_work_p99": 206,
+    "checks_started_early_by_coin_jump": 3
   },
   "strategy_waits_no_live_prices": 0,
   "coinbase_stream": {
-    "messages": 231536,
+    "messages": 292172,
     "connected_at_end": true,
     "connects": 1
   },
