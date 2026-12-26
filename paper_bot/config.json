@@ -76,14 +76,6 @@
       }
     },
     {
-      "name": "wait_10s_nostop",
-      "description": "wait_10s with no stop loss (hold to the end)",
-      "overrides": {
-        "hold_seconds": 10,
-        "stop_loss_cents": 0
-      }
-    },
-    {
       "name": "wait_10s_55c",
       "description": "wait_10s with a 55c stop",
       "overrides": {
@@ -154,29 +146,12 @@
       }
     },
     {
-      "name": "model_stop",
-      "description": "buys a side at 81-95c in the last 3 min; sells when the coin-price model drops below 60%",
-      "overrides": {
-        "stop_loss_cents": 0,
-        "model_stop_prob": 0.6
-      }
-    },
-    {
       "name": "model_stop_wait10",
-      "description": "model_stop, but the price must hold for 10 seconds before buying",
+      "description": "buys a side at 81-95c in the last 3 min once the price has held for 10 seconds; sells when the coin-price model drops below 60%",
       "overrides": {
         "stop_loss_cents": 0,
         "model_stop_prob": 0.6,
         "hold_seconds": 10
-      }
-    },
-    {
-      "name": "model_stop_90",
-      "description": "model_stop, but only buys when the model gives that side 90%+",
-      "overrides": {
-        "stop_loss_cents": 0,
-        "model_stop_prob": 0.6,
-        "model_min_prob": 0.9
       }
     },
     {
@@ -203,30 +178,6 @@
         "max_fill_price_cents": 95,
         "model_min_prob": 0.97,
         "stop_loss_cents": 0
-      }
-    },
-    {
-      "name": "streak3_ends",
-      "description": "the coin finished the same way 3 markets in a row: early in the next one, bets on the other side at 35-60c and holds",
-      "overrides": {
-        "mode": "streak",
-        "streak_length": 3,
-        "entry_window_seconds": 870,
-        "entry_cutoff_seconds": 600,
-        "entry_threshold_cents": 35,
-        "max_entry_price_cents": 60,
-        "stop_loss_cents": 0
-      }
-    },
-    {
-      "name": "leader_early",
-      "description": "buys the leading side at 70-80c with 7 to 3 minutes left; 50c stop",
-      "overrides": {
-        "entry_window_seconds": 420,
-        "entry_cutoff_seconds": 180,
-        "entry_threshold_cents": 70,
-        "max_entry_price_cents": 80,
-        "stop_loss_cents": 50
       }
     },
     {
@@ -360,64 +311,6 @@
         "calm_max_swing_cents": 15,
         "stop_loss_cents": 60,
         "hold_seconds": 10
-      }
-    },
-    {
-      "name": "baseline",
-      "description": "buys a side at 81-95c in the last 3 min; 70c stop",
-      "overrides": {}
-    },
-    {
-      "name": "no_stop",
-      "description": "baseline with no stop loss: holds every trade to the end",
-      "overrides": {
-        "stop_loss_cents": 0
-      }
-    },
-    {
-      "name": "max_90",
-      "description": "baseline, but never pays over 90c",
-      "overrides": {
-        "max_entry_price_cents": 90
-      }
-    },
-    {
-      "name": "last_90s_nostop",
-      "description": "baseline, but only buys in the last 90 seconds, with no stop loss",
-      "overrides": {
-        "entry_window_seconds": 90,
-        "stop_loss_cents": 0
-      }
-    },
-    {
-      "name": "smart_size",
-      "description": "baseline, but bets 7.5-8% on risky trades and 10-12% on safe ones",
-      "overrides": {
-        "sizing": "smart"
-      }
-    },
-    {
-      "name": "avoid_news",
-      "description": "baseline, but skips weekday news and market-open times (8:20-8:50, 9:20-9:50, 1:50-2:20, 3:50-4:10 New York)",
-      "overrides": {
-        "skip_times_et": [
-          [
-            "08:20",
-            "08:50"
-          ],
-          [
-            "09:20",
-            "09:50"
-          ],
-          [
-            "13:50",
-            "14:20"
-          ],
-          [
-            "15:50",
-            "16:10"
-          ]
-        ]
       }
     }
   ]

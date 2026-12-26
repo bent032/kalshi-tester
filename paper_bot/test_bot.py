@@ -20,6 +20,13 @@ def make_cfg(tmp):
 
 # Rule sets that no longer trade, kept only to test the engine options they use.
 OLD = [
+    {"name": "wait_10s_nostop", "overrides": {"hold_seconds": 10, "stop_loss_cents": 0}},
+    {"name": "streak3_ends", "overrides": {"mode": "streak", "streak_length": 3, "entry_window_seconds": 870, "entry_cutoff_seconds": 600, "entry_threshold_cents": 35, "max_entry_price_cents": 60, "stop_loss_cents": 0}},
+    {"name": "baseline", "overrides": {}},
+    {"name": "no_stop", "overrides": {"stop_loss_cents": 0}},
+    {"name": "max_90", "overrides": {"max_entry_price_cents": 90}},
+    {"name": "smart_size", "overrides": {"sizing": "smart"}},
+    {"name": "avoid_news", "overrides": {"skip_times_et": [["08:20", "08:50"], ["09:20", "09:50"], ["13:50", "14:20"], ["15:50", "16:10"]]}},
     {"name": "last_90s", "overrides": {"entry_window_seconds": 90}},
     {"name": "far_from_line", "overrides": {"min_line_distance": 2, "stop_loss_cents": 65}},
 ]
@@ -214,12 +221,10 @@ class StrategyTests(unittest.TestCase):
     def test_live_list(self):
         cfgs = {c["name"]: c for c in bot.build_strategies(make_cfg(self.tmp))}
         self.assertEqual(set(cfgs), {
-            "wait_10s", "wait_10s_nostop", "wait_10s_55c", "wait_10s_60c", "wait_10s_70c", "wait_10s_60c_last90",
-            "wait_10s_60c_sol", "wait_10s_60c_half", "wait_10s_max90", "wait_20s", "model_stop",
-            "model_stop_wait10", "model_stop_90", "last30_95", "last30_97", "streak3_ends", "leader_early",
-            "adaptive", "adaptive_wide_stop", "wait_model", "wait_model_exit70", "wait_model_60c_80",
-            "calm_only", "calm_only_wait10",
-            "baseline", "no_stop", "max_90", "last_90s_nostop", "smart_size", "avoid_news"})
+            "wait_10s", "wait_10s_55c", "wait_10s_60c", "wait_10s_70c", "wait_10s_60c_last90",
+            "wait_10s_60c_sol", "wait_10s_60c_half", "wait_10s_max90", "wait_20s", "model_stop_wait10",
+            "last30_95", "last30_97", "adaptive", "adaptive_wide_stop", "wait_model", "wait_model_exit70",
+            "wait_model_60c_80", "calm_only", "calm_only_wait10"})
         self.assertEqual({c["data_dir"] for c in cfgs.values()},
                          {os.path.join(self.tmp, "round3", n) for n in cfgs})
         # a setting only counts if the engine knows it: every override must exist in the base settings
@@ -1000,23 +1005,23 @@ class LiveStatusTests(unittest.TestCase):
     def test_balances_count_open_trades_and_change_this_run(self):
         import live_status
         tmp = tempfile.mkdtemp()
-        os.makedirs(os.path.join(tmp, "round3", "model_stop"))
-        with open(os.path.join(tmp, "round3", "model_stop", "paper_state.json"), "w") as f:
+        os.makedirs(os.path.join(tmp, "round3", "wait_10s"))
+        with open(os.path.join(tmp, "round3", "wait_10s", "paper_state.json"), "w") as f:
             json.dump({"balance": 950.0, "positions": [{"cost": 99.0, "entry_fee": 1.0}],
                        "trades": [{"pnl": 60.0}, {"pnl": -10.0}]}, f)
         rows = {v["name"]: v for v in live_status.balances(tmp)}
-        self.assertEqual(rows["model_stop"], {"name": "model_stop", "balance": 1050.0, "trades": 2, "wins": 1,
+        self.assertEqual(rows["wait_10s"], {"name": "wait_10s", "balance": 1050.0, "trades": 2, "wins": 1,
                                            "open_trades": 1})
         self.assertEqual(rows["wait_20s"]["balance"], 1000.0)          # no trades yet
-        orig, live_status.balances = live_status.balances, lambda: [dict(rows["model_stop"])]
+        orig, live_status.balances = live_status.balances, lambda: [dict(rows["wait_10s"])]
         try:
             st = live_status.status({"started": "a", "ends_about": "b",
-                                     "versions": {"model_stop": {"balance": 1020.0, "trades": 1}}})
+                                     "versions": {"wait_10s": {"balance": 1020.0, "trades": 1}}})
         finally:
             live_status.balances = orig
             shutil.rmtree(tmp)
         self.assertEqual((st["versions"][0]["change_this_run"], st["versions"][0]["trades_this_run"]), (30.0, 1))
-        self.assertIn("| model_stop | $1,050.00 | +30.00 | 2 | 1 | 1 |", live_status.table(st))
+        self.assertIn("| wait_10s | $1,050.00 | +30.00 | 2 | 1 | 1 |", live_status.table(st))
 
 
 class TakeProfitTests(unittest.TestCase):
