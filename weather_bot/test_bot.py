@@ -50,6 +50,10 @@ class Fake:
     def kalshi(self, path, **q):
         if path == "/markets":
             return {"markets": self.ms if q["series_ticker"] == "KXHIGHNY" else []}
+        if path.endswith("/orderbook"):
+            m = next(m for m in self.ms if m["ticker"] in path)
+            return {"orderbook_fp": {"no_dollars": [
+                ["0.0100", "9999.00"], [f"{1 - float(m['yes_ask_dollars']):.4f}", m["yes_ask_size_fp"]]]}}
         return {"market": {"result": self.result, "expiration_value": "45"}}
 
     def json(self, url):
@@ -91,8 +95,13 @@ class Rules(unittest.TestCase):
 
     def test_fee_and_size(self):
         self.assertEqual(B.fee(100, 50, .07), 1.75)
-        self.assertEqual(B.order_size(1000, .1, 40, 9999), 250)
-        self.assertEqual(B.order_size(1000, .1, 40, 12.7), 12)
+        book = {"orderbook_fp": {"no_dollars": [["0.5000", "80.00"], ["0.6000", "100.00"], ["0.1000", "900"]]}}
+        offers = B.yes_offers(book)
+        self.assertEqual(offers[0], (40, 100))
+        self.assertEqual(B.fill(offers, 60, 55), (140, round((100 * 40 + 40 * 50) / 140, 4)))
+        self.assertEqual(B.fill(offers, 1000, 55)[0], 180)    # never pays more than the limit
+        self.assertEqual(B.fill(offers, 1000, 30), (0, None))
+        self.assertEqual(B.highest_worthwhile(.5, CFG["strategies"]["forecast"], .07), 38)
 
 
 class Trading(unittest.TestCase):
@@ -135,6 +144,14 @@ class Trading(unittest.TestCase):
         b = self.bot(Fake(markets([1, 1, 1, 99, 2, 1])))
         b.step(EVENING)
         self.assertEqual(b.acct["late_day"].bets(), 0)
+
+    def test_skips_when_too_little_is_offered(self):
+        ms = markets([5, 10, 25, 20, 30, 10])
+        for m in ms:
+            m["yes_ask_size_fp"] = "3.00"
+        b = self.bot(Fake(ms))
+        b.step(NIGHT)
+        self.assertEqual(b.acct["forecast"].bets(), 0)
 
     def test_stops_at_100_and_one_bad_city_is_skipped(self):
         b = self.bot(Fake(markets([5, 10, 25, 20, 30, 10])))

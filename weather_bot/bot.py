@@ -7,7 +7,7 @@ Two strats, each with its own $1,000 pretend balance:
   late_day  In the late afternoon, take the day's high so far from the official climate report
             Kalshi settles on. If it isn't expected to get that warm again, buy that range.
 
-Both buy "Yes" at the asking price, never more than is offered there, and hold to settlement.
+Both buy "Yes" from the offers actually on Kalshi's order book and hold to settlement.
 The bot only READS public data. It has no Kalshi account, API key or order code.
 
 Run:  python bot.py --minutes 330 [--data-dir DIR] [--git-save]
@@ -54,14 +54,15 @@ class Fetcher:
     def raw(self, url, timeout=20):
         req = urllib.request.Request(url, headers={"User-Agent": "weather-paper-bot/1.0",
                                                    "Accept": "application/json, */*"})
-        for attempt in (1, 2):
+        for attempt in range(1, 6):
             try:
                 with urllib.request.urlopen(req, timeout=timeout) as r:
                     return r.read()
             except (OSError, urllib.error.URLError) as e:
-                if attempt == 2 or getattr(e, "code", None) == 404:
+                too_fast = getattr(e, "code", None) == 429    # asked to slow down: wait longer
+                if getattr(e, "code", None) == 404 or attempt == 5 or (attempt == 2 and not too_fast):
                     raise ConnectionError(f"{url}: {e}") from e
-                time.sleep(2)
+                time.sleep(3 * attempt if too_fast else 2)
 
     def json(self, url):
         return json.loads(self.raw(url))
@@ -112,8 +113,30 @@ def fee(contracts, cents, rate):
     return math.ceil(rate * contracts * p * (1 - p) * 100 - 1e-9) / 100
 
 
-def order_size(cash, fraction, ask, offered):
-    return min(int(cash * fraction / (ask / 100)), int(offered))
+def yes_offers(book):
+    """[(ask in cents, contracts)], cheapest first. A bid for No at 30c is an offer of Yes at 70c."""
+    return sorted((round(100 - float(p) * 100, 2), float(n))
+                  for p, n in (book.get("orderbook_fp") or {}).get("no_dollars") or [])
+
+
+def fill(offers, budget, limit):
+    """Buy up the offers at or below `limit` cents until the budget runs out.
+    Returns (contracts, average price in cents)."""
+    n, spent = 0, 0.0
+    for ask, size in offers:
+        take = min(int(size), int((budget - spent) / (ask / 100) + 1e-9)) if ask <= limit else 0
+        if ask > limit:
+            break
+        n, spent = n + take, spent + take * ask / 100
+    return n, round(spent / n * 100, 4) if n else None
+
+
+def highest_worthwhile(p, s, rate):
+    """Most we'd pay, in cents, and still keep the strat's edge after the fee."""
+    c = s["max_ask_cents"]
+    while c > 0 and p * 100 - c - rate * c * (1 - c / 100) < s["min_edge_cents"]:
+        c -= 1
+    return c
 
 
 def parse_nbp(text, stations):
@@ -361,7 +384,7 @@ class Bot:
         if best:
             edge, m, ask, p = best
             self.buy("forecast", name, m, ask, f"forecast high {fc[0]}F give or take {fc[1]}, "
-                     f"our chance {p:.0%}, price {ask:g}c, edge {edge:.0f}c", now)
+                     f"our chance {p:.0%}, edge {edge:.0f}c at the best price", now, highest_worthwhile(p, s, rate))
 
     def try_late_day(self, name, city, priced, day, midnight, hour, now):
         s = self.cfg["strategies"].get("late_day")
@@ -380,14 +403,16 @@ class Bot:
         for m, ask, _ in priced:
             if wins(m, high) and ask is not None and s["min_ask_cents"] <= ask <= s["max_ask_cents"]:
                 self.buy("late_day", name, m, ask, f"official high so far {high}F, warmest hour left "
-                         f"{ahead}F, price {ask:g}c", now)
+                         f"{ahead}F", now, s["max_ask_cents"])
 
-    def buy(self, strat, name, m, ask, why, now):
-        a = self.acct[strat]
-        n = order_size(a.s["cash"], self.cfg["stake_fraction"], ask, float(m.get("yes_ask_size_fp") or 0))
-        pos = a.buy(name, m, n, ask, self.cfg["taker_fee_rate"], why, now)
+    def buy(self, strat, name, m, ask, why, now, limit):
+        a, budget = self.acct[strat], self.acct[strat].s["cash"] * self.cfg["stake_fraction"]
+        n, avg = fill(yes_offers(self.fetch.kalshi(f"/markets/{m['ticker']}/orderbook")), budget, limit)
+        if not n or n * avg / 100 < budget * self.cfg["min_fill_fraction"]:
+            return    # too little on offer to be a real bet; look again next pass
+        pos = a.buy(name, m, n, avg, self.cfg["taker_fee_rate"], why, now)
         if pos:
-            say(f"[{strat}] BUY {name} {pos['range']} x{n} at {ask:g}c (${pos['cost']:.2f}): {why}")
+            say(f"[{strat}] BUY {name} {pos['range']} x{n} at {avg:g}c average (${pos['cost']:.2f}): {why}")
 
     def run(self, minutes, save):
         end = time.time() + minutes * 60
