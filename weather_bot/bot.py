@@ -623,11 +623,14 @@ class Bot:
             say(f"[{strat}] BUY {side.upper()} {name} {pos['range']} x{n} at {avg:g}c average (${pos['cost']:.2f}): {why}")
 
     def run(self, minutes, save):
-        end = time.time() + minutes * 60
+        end, saved, last = time.time() + minutes * 60, 0, None
         while True:
             self.step()
-            save()
             wait = min(self.cfg["check_interval_seconds"], end - time.time())
+            state = [(a.bets(), a.s["cash"]) for a in self.acct.values()]
+            if state != last or wait <= 0 or time.time() - saved > 1800:   # on any bet, else half-hourly
+                save()
+                saved, last = time.time(), state
             if wait <= 0:
                 return
             time.sleep(wait)
