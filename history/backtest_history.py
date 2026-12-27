@@ -106,7 +106,7 @@ def main():
         table.append([c["name"], round(r["end"], 2), len(r["trades"]), round(r["win"], 1), round(r["drop"], 1)]
                      + [round(middle(trades, c, a.runs, lambda t: t["close_time"][:7] == m, a.max_bet)["end"], 2) for m in months])
     table.sort(key=lambda r: -r[1])
-    print(f"{n} markets, {len(jobs)} coin-days, {jobs[0][1] if jobs else ''} to {max(d for _, d in jobs)}")
+    print(f"{n} markets, {len(jobs)} coin-days, {min(d for _, d in jobs)} to {max(d for _, d in jobs)}")
     print(f"{'strat':<21}{'balance':>10}{'trades':>8}{'win %':>7}{'drop %':>8}" + "".join(f"{m:>10}" for m in months))
     for r in table:
         print(f"{r[0]:<21}{r[1]:>10,.0f}{r[2]:>8}{r[3]:>7}{r[4]:>8}" + "".join(f"{x:>10,.0f}" for x in r[5:]))
