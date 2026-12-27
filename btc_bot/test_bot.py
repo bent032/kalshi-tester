@@ -8,6 +8,7 @@ import bot
 
 with open(os.path.join(bot.HERE, "config.json")) as f:
     CFG = json.load(f)
+LIVE_STAKES = {n: s.pop("stake_fraction", CFG["stake_fraction"]) for n, s in CFG["strategies"].items()}
 UTC = timezone.utc
 CLOSE = datetime(2026, 12, 27, 22, tzinfo=UTC)      # 5pm New York
 
@@ -64,6 +65,13 @@ class Rules(unittest.TestCase):
 
 
 class Buying(unittest.TestCase):
+    def test_bet_sizes(self):
+        self.assertEqual({n: f for n, f in LIVE_STAKES.items() if f != 0.2}, {"hour_hot": 0.1, "hour_safe": 0.1})
+        b = make(["day_favorite"], FakeKalshi([market(1, 83, 85)]))
+        b.cfg["strategies"] = {"day_favorite": dict(CFG["strategies"]["day_favorite"], stake_fraction=0.2)}
+        b.step(CLOSE - timedelta(minutes=200))
+        self.assertEqual(b.acct["day_favorite"].s["open"][0]["contracts"], 235)
+
     def test_buys_busiest_favorite_once_then_settles(self):
         api = FakeKalshi([market(1, 83, 85, 10), market(2, 14, 16, 10), market(3, 50, 52, 10)])
         b = make(["day_favorite"], api)
