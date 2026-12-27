@@ -1,7 +1,20 @@
 {
  "start": 1000.0,
- "cash": 1000.0,
- "open": [],
+ "cash": 969.62,
+ "open": [
+  {
+   "ticker": "KXLOWTNYC-26DEC27-B32.5",
+   "city": "New York",
+   "range": "32\u00b0 to 33\u00b0",
+   "side": "no",
+   "contracts": 31,
+   "ask": 98.0,
+   "cost": 30.38,
+   "fee": 0.0,
+   "bought_at": "2026-12-27T15:47:42+00:00",
+   "why": "patient offer taken"
+  }
+ ],
  "trades": [],
  "waiting": [],
  "offers": {
@@ -13,8 +26,10 @@
   "KXLOWTNYC-26DEC27-B32.5": {
    "price": 98.0,
    "hour": 10,
-   "seen": 1798386147.568658
+   "seen": 1798386224.280662
   }
  },
- "budget": {}
+ "budget": {
+  "KXLOWTNYC-26DEC27": 69.62
+ }
 }
