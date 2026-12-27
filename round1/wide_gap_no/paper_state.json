@@ -4,12 +4,6 @@
  "open": [],
  "trades": [],
  "waiting": [],
- "offers": {
-  "KXLOWTATL-26DEC27-B35.5": {
-   "price": 94.0,
-   "hour": 9,
-   "seen": 1798382271.535611
-  }
- },
+ "offers": {},
  "budget": {}
 }
