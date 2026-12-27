@@ -261,6 +261,7 @@ def git_saver(out, every=600):
         for _ in range(4):
             if git("push", "-q").returncode == 0:
                 return
+            git("pull", "-q", "--rebase")
             time.sleep(10)
         print("could not push; trying again later", flush=True)
     return save
