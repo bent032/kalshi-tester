@@ -226,7 +226,7 @@ class StrategyTests(unittest.TestCase):
             "wait_model_60c_80", "calm_only", "calm_only_wait10",
             "model_stop", "no_stop"})
         self.assertEqual({c["data_dir"] for c in cfgs.values()},
-                         {os.path.join(self.tmp, "round3", n) for n in cfgs})
+                         {os.path.join(self.tmp, "round4", n) for n in cfgs})
         # a setting only counts if the engine knows it: every override must exist in the base settings
         base = make_cfg(self.tmp)
         for s in base["strategies"]:
@@ -1001,12 +1001,49 @@ class DualScoreTests(unittest.TestCase):
             shutil.rmtree(tmp)
 
 
+class LongTestTests(unittest.TestCase):
+    """What a 30-day test needs: no trade limit, and log files that stay small enough for GitHub."""
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp()
+
+    def tearDown(self):
+        shutil.rmtree(self.tmp)
+
+    def test_trade_limit(self):
+        cfg = make_cfg(self.tmp)
+        self.assertEqual(cfg["stop_after_trades"], 0)
+        b = bot.Bot(cfg, data=object())
+        b.acct.s["trades"] = [{"pnl": 1.0}] * 5000
+        self.assertFalse(b.check_halts())
+        b.cfg["stop_after_trades"] = 100
+        self.assertTrue(b.check_halts())
+
+    def test_old_decisions_are_dropped(self):
+        path = os.path.join(self.tmp, "decisions.csv")
+        log = bot.Log({"data_dir": self.tmp})
+        for i in range(200):
+            log.decision(ticker=f"T{i}", action="WAIT")
+        with open(path) as f:
+            before = f.read().splitlines()
+        orig, bot.Log.MAX_DECISION_BYTES = bot.Log.MAX_DECISION_BYTES, 4000
+        try:
+            bot.Log({"data_dir": self.tmp})
+        finally:
+            bot.Log.MAX_DECISION_BYTES = orig
+        with open(path) as f:
+            after = f.read().splitlines()
+        self.assertLessEqual(os.path.getsize(path), 4000)
+        self.assertEqual(after[0], before[0])
+        self.assertGreater(len(after), 10)
+        self.assertEqual(after[1:], before[-(len(after) - 1):])   # whole newest rows
+
+
 class LiveStatusTests(unittest.TestCase):
     def test_balances_count_open_trades_and_change_this_run(self):
         import live_status
         tmp = tempfile.mkdtemp()
-        os.makedirs(os.path.join(tmp, "round3", "wait_10s"))
-        with open(os.path.join(tmp, "round3", "wait_10s", "paper_state.json"), "w") as f:
+        os.makedirs(os.path.join(tmp, "round4", "wait_10s"))
+        with open(os.path.join(tmp, "round4", "wait_10s", "paper_state.json"), "w") as f:
             json.dump({"balance": 950.0, "positions": [{"cost": 99.0, "entry_fee": 1.0}],
                        "trades": [{"pnl": 60.0}, {"pnl": -10.0}]}, f)
         rows = {v["name"]: v for v in live_status.balances(tmp)}

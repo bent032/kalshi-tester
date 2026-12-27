@@ -4,7 +4,7 @@ Paper money only. The bot reads Kalshi's public market data and live coin prices
 
 ## Strats tested side by side
 
-**Round 3 (from Dec 26): 21 strats**, all started together. Each has its own $1,000 paper balance and its own folder in `data/round3/`, bets 10% of its cash per trade, and stops after 100 trades. Unless the table says otherwise, a strat trades the Bitcoin, Ethereum and Solana 15-min markets.
+**Round 4, the 30-day test (Dec 27 to Jan 26): 21 strats**, all started together. Each has its own $1,000 paper balance and its own folder in `data/round4/` and bets 10% of its cash per trade, with no trade limit. Round 3 (Dec 26 to 27, up to 100 trades each) is kept in `data/round3/`. Unless the table says otherwise, a strat trades the Bitcoin, Ethereum and Solana 15-min markets.
 
 **Price must hold first**
 
@@ -137,7 +137,7 @@ python backtest.py --trades wait_10s     # every trade one strategy made
 
 ## On GitHub
 
-Go to **Actions → Kalshi paper bot → Run workflow**. Each run lasts about 5.5 hours, saves `data/` back to the repo, and then starts the next run with the same balances. (A 6-hourly schedule is the backup if a run fails or is cancelled.) While a run is going, the [live-balances branch](https://github.com/bent032/kalshi-tester/tree/live-balances) shows the current balances, updated every 10 minutes. **Every run's page shows the results table and the full backtest at the top**, so you can check them on your phone.
+Go to **Actions → Kalshi paper bot → Run workflow**. Each run lasts about 5.5 hours, saves `data/` back to the repo, and then starts the next run with the same balances. (A 6-hourly schedule is the backup if a run fails or is cancelled.) While a run is going, the [live-balances branch](https://github.com/bent032/kalshi-tester/tree/live-balances) shows the current balances, updated every 10 minutes. **Every run's page shows the results table at the top**, so you can check them on your phone.
 
 ## Base rules (all editable in `config.json`)
 
@@ -157,7 +157,7 @@ Go to **Actions → Kalshi paper bot → Run workflow**. Each run lasts about 5.
 | `include_fees` | true | Charges Kalshi's fees (7% taker formula; 1.75% for limit orders) |
 | `daily_loss_limit_fraction` | 0 (off) | Stop for the day after losing this share |
 | `max_consecutive_losses` | 0 (off) | Pause after this many losses in a row |
-| `stop_after_trades` | 100 | Each version stops after 100 closed trades |
+| `stop_after_trades` | 0 (off) | Stop a strat after this many closed trades |
 
 ## Run it on a computer
 
@@ -174,10 +174,10 @@ python backtest.py         # backtest recorded prices
 
 ## Output files
 
-Each version's folder (`data/round3/wait_10s/` and so on) holds:
+Each version's folder (`data/round4/wait_10s/` and so on) holds:
 
 - `trades.csv`: every closed trade with side, entry, exit, how it ended (settled win or loss, stop loss, model stop, take profit, scalp profit, scalp stop or scalp timeout), P&L and balance.
-- `decisions.csv`: every decision and the reason for it.
+- `decisions.csv`: the latest decisions and the reason for each (older ones are in the git history).
 - `paper_state.json`: the current paper balance and open positions.
 
 ## Before using real money: checklist

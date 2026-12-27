@@ -19,13 +19,13 @@
   "taker_fee_rate": 0.07,
   "daily_loss_limit_fraction": 0,
   "max_consecutive_losses": 0,
-  "stop_after_trades": 100,
+  "stop_after_trades": 0,
   "api_base_urls": [
     "https://api.elections.kalshi.com/trade-api/v2",
     "https://external-api.kalshi.com/trade-api/v2"
   ],
   "data_dir": "data",
-  "round": "round3",
+  "round": "round4",
   "momentum_weight": 0.0,
   "mode": "favorite",
   "model_min_prob": null,

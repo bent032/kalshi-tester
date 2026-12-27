@@ -106,20 +106,6 @@ jobs:
           python live_status.py --final
           cat /tmp/live_status.log
 
-      - name: Backtest on all recorded prices
-        if: always()
-        timeout-minutes: 15
-        continue-on-error: true
-        working-directory: paper_bot
-        run: |
-          python backtest.py | tee /tmp/backtest.txt
-          {
-            echo "## Backtest on all recorded prices"
-            echo '```'
-            cat /tmp/backtest.txt
-            echo '```'
-          } >> "$GITHUB_STEP_SUMMARY"
-
       # Skipped if the bot crashed or the run was cancelled, so a broken bot can't restart
       # itself over and over.
       - name: Start the next run

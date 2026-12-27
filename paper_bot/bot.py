@@ -16,7 +16,7 @@ What it does, every loop:
 No real money is ever used. The bot only READS public market data from
 Kalshi (no API key needed) and keeps a pretend balance in data/paper_state.json.
 
-Run:   python bot.py                 (runs until stopped / 100 trades)
+Run:   python bot.py                 (runs until stopped)
        python bot.py --minutes 330   (stop after 330 minutes, for GitHub Actions)
        python bot.py --report        (print results so far)
        python bot.py --reset         (wipe paper account and start over)
@@ -665,6 +665,7 @@ class Log:
     TRADE_COLS = ["series", "ticker", "side", "contracts", "entry_cents", "cost",
                   "entry_fee", "entered_at", "exit_how", "exit_cents", "exit_fee",
                   "exited_at", "pnl", "balance_after", "ideal_entry", "ideal_exit", "pnl_simple"]
+    MAX_DECISION_BYTES = 5_000_000   # GitHub refuses files over 100 MB; older rows stay in git history
 
     def __init__(self, cfg):
         d = cfg["data_dir"]
@@ -674,6 +675,19 @@ class Log:
             if not os.path.exists(p):
                 with open(p, "w", newline="") as f:
                     csv.writer(f).writerow(cols)
+        self.trim_decisions()
+
+    def trim_decisions(self):
+        """Keep only the newest half of the limit once the decision log grows past it."""
+        if os.path.getsize(self.decisions) <= self.MAX_DECISION_BYTES:
+            return
+        with open(self.decisions, "rb") as f:
+            header = f.readline()
+            f.seek(-(self.MAX_DECISION_BYTES // 2), os.SEEK_END)
+            f.readline()   # the seek lands inside a row: skip the rest of it
+            newest = f.read()
+        with open(self.decisions, "wb") as f:
+            f.write(header + newest)
 
     def decision(self, **row):
         row.setdefault("time", now_utc().isoformat(timespec="seconds"))
@@ -803,7 +817,7 @@ class Bot:
         s, cfg = self.acct.s, self.cfg
         if s["halted"]:
             return True
-        if len(s["trades"]) >= cfg["stop_after_trades"] and not s["positions"]:
+        if cfg["stop_after_trades"] and len(s["trades"]) >= cfg["stop_after_trades"] and not s["positions"]:
             s["halted"] = f"done: reached {cfg['stop_after_trades']} trades"
         elif cfg["max_consecutive_losses"] and s["consecutive_losses"] >= cfg["max_consecutive_losses"]:
             s["halted"] = f"paused: {s['consecutive_losses']} losses in a row (run with --resume)"
