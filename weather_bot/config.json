@@ -1,6 +1,6 @@
 {
   "round": "round1",
-  "run": ["patient_no_low"],
+  "run": ["patient_no_low", "both_sides_low", "wide_gap_no", "calm_no", "extra_safe_no", "top_price_no"],
   "starting_paper_balance": 1000.0,
   "stake_fraction": 0.10,
   "min_fill_fraction": 0.5,
@@ -32,7 +32,12 @@
       "first_hour": 9,
       "last_hour": 13,
       "cold_margin_f": 3
-    }
+    },
+    "both_sides_low": {"min_price": 92, "max_price": 98, "first_hour": 9, "last_hour": 13, "cold_margin_f": 3, "yes_last_hour": 14},
+    "wide_gap_no": {"min_price": 92, "max_price": 98, "first_hour": 9, "last_hour": 13, "cold_margin_f": 3, "min_gap": 4},
+    "calm_no": {"min_price": 92, "max_price": 98, "first_hour": 9, "last_hour": 13, "cold_margin_f": 3, "calm_cents": 2},
+    "extra_safe_no": {"min_price": 92, "max_price": 98, "first_hour": 9, "last_hour": 13, "cold_margin_f": 6},
+    "top_price_no": {"min_price": 97, "max_price": 99, "first_hour": 9, "last_hour": 13, "cold_margin_f": 3}
   },
 
   "cities": {

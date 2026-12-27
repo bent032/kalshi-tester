@@ -48,7 +48,7 @@ def markets(asks):
 
 
 class Fake:
-    trades, low = [], None
+    trades, low, candle = [], None, None
 
     def __init__(self, ms, latest_c=6.0, ahead=41, cli=CLI):
         self.ms, self.latest, self.ahead, self.cli, self.result = ms, latest_c, ahead, cli, ""
@@ -65,6 +65,8 @@ class Fake:
         raise ConnectionError("404")
 
     def kalshi(self, path, **q):
+        if path.endswith("/candlesticks"):
+            return {"candlesticks": [dict(self.candle, end_period_ts=q["end_ts"])] if self.candle else []}
         if path == "/markets/trades":
             return {"trades": self.trades}
         if path == "/markets":
@@ -92,6 +94,7 @@ class Fake:
 
 
 NIGHT = datetime(2026, 12, 26, 3, 0, tzinfo=timezone.utc)      # evening before
+NINE = datetime(2026, 12, 26, 14, 0, tzinfo=timezone.utc)      # 9am ET
 EVENING = datetime(2026, 12, 26, 22, 0, tzinfo=timezone.utc)   # 5pm ET on the day
 
 
@@ -241,6 +244,45 @@ class Trading(unittest.TestCase):
         b.step(datetime(2026, 12, 26, 14, 0, tzinfo=timezone.utc))
         self.assertEqual(b.acct["patient_no_low"].s["offers"], {})
         self.assertEqual(b.errors, {})
+
+    def low_day(self, bid, ask, run, nbs=NBS, before=None):
+        """Range 42-43 on a daily-low market at 9am ET, with the given Yes prices."""
+        f = Fake(markets([1, 1, 9, 60, 30, 1]))
+        f.low, f.morning, f.nbs, f.candle = "KXLOWTNYC", True, nbs, before
+        f.ms = [f.ms[2]]
+        f.ms[0].update(yes_bid_dollars=bid, yes_ask_dollars=ask)
+        b = self.bot(f, run)
+        b.step(NINE)
+        self.assertEqual(b.errors, {})
+        return f, b, {n: {k[19:]: o["price"] for k, o in a.s["offers"].items()} for n, a in b.acct.items()}
+
+    def test_patient_family_rules(self):
+        family = list(B.PATIENT_LOW)
+        same = {"yes_ask": {"close_dollars": "0.0800"}}
+        wide = self.low_day("0.0400", "0.0800", family, before=same)[2]      # No: bid 92c, ask 96c
+        self.assertEqual(wide, {**{n: {"": 93} for n in family}, "top_price_no": {}, "extra_safe_no": {}})
+        warm = NBS.replace("48 50 51 49 48 47 40 36", "50 50 51 50 50 50 50 50")
+        self.assertEqual(self.low_day("0.0400", "0.0800", family, warm, same)[2]["extra_safe_no"], {"": 93})
+        narrow = self.low_day("0.0500", "0.0800", family, before=same)[2]
+        self.assertEqual((narrow["wide_gap_no"], narrow["patient_no_low"]), ({}, {"": 93}))
+        for before in ({"yes_ask": {"close_dollars": "0.1000"}}, {"yes_ask": {"close_dollars": "1.0000"}}, None):
+            self.assertEqual(self.low_day("0.0400", "0.0800", family, before=before)[2]["calm_no"], {})
+        self.assertEqual(self.low_day("0.0100", "0.0300", family)[2]["top_price_no"], {"": 98})
+
+    def test_both_sides_low_buys_yes(self):
+        f, b, offers = self.low_day("0.9300", "0.9600", ["patient_no_low", "both_sides_low"])
+        self.assertEqual(offers, {"patient_no_low": {}, "both_sides_low": {" yes": 94}})
+        f.trades = [{"created_time": (NINE + timedelta(minutes=1)).isoformat(), "taker_side": side,
+                     "yes_price_dollars": price, "count_fp": "20.00"}
+                    for side, price in (("yes", "0.9400"), ("no", "0.9500"), ("no", "0.9400"))]
+        b.step(NINE + timedelta(minutes=5))
+        a = b.acct["both_sides_low"]
+        self.assertEqual([(p["side"], p["contracts"], p["ask"]) for p in a.s["open"]], [("yes", 20, 94)])
+        f.result = "yes"
+        b.step(NINE + timedelta(days=1))
+        self.assertEqual((a.s["trades"][0]["pnl"], b.acct["patient_no_low"].balance), (1.2, 1000))
+        cold = self.low_day("0.9300", "0.9600", ["both_sides_low"], NBS.replace("47 40 36", "44 40 36"))[2]
+        self.assertEqual(cold, {"both_sides_low": {}})       # 44F is within 3F of falling below 42
 
     def test_every_strat_runs_on_a_normal_pass(self):
         b = self.bot(Fake(markets([5, 10, 25, 40, 30, 10])), list(B.STRATS) + ["forecast", "late_day"])

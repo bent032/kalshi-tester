@@ -29,6 +29,16 @@ Ten more strats are in `strats.py`. `run` in `config.json` lists the strats that
 counts a fill when Kalshi's public trades show someone sold at that price. It skips a range if the rest-of-day
 forecast comes within 3°F of it.
 
+Five strats are built on `patient_no_low` and keep all its other rules. Each has its own $1,000.
+
+| Strat | What differs |
+|---|---|
+| `both_sides_low` | Also offers to buy Yes at 92 to 98¢, 9am to 2pm, unless the rest of the day could fall to within 3°F of dropping below the range. |
+| `wide_gap_no` | Only when the bid and ask are 4¢ or more apart. |
+| `calm_no` | Only when the asking price moved less than 2¢ in the last two hours. |
+| `extra_safe_no` | Needs the forecast to stay 6°F away from the range instead of 3°F. |
+| `top_price_no` | Offers 97 to 99¢ instead of 92 to 98¢. |
+
 Hours are local standard time, because the official weather day ignores daylight saving.
 
 - **Settings:** `config.json`. Changing `round` restarts both strats at $1,000.
@@ -61,3 +71,8 @@ All 10 strats in `strats.py` lost money over Nov 8 to Dec 24 ($1,000 start, 10% 
   were kept out of its design (72 of 75 won). Promising, not proven.
 - Buying No right after a reading rules a range out nearly always won, but only within about 2 minutes of
   the reading. api.weather.gov showed hourly reports 36 to 62 minutes late.
+- `patient_no_low` on August (17 cities), days not looked at before: $1,109, 98 of 103 won.
+- Stop losses from 30 to 90¢ all did worse than holding: prices often dip and recover.
+- The five strats built on it made money in both periods, none more than `patient_no_low`. Balances from
+  $1,000 at 10%, Sep to Dec and August: `both_sides_low` $1,349 and $1,095, `wide_gap_no` $1,300 and $1,021,
+  `calm_no` $1,260 and $1,038, `extra_safe_no` $1,142 and $1,100, `top_price_no` $1,132 and $1,026.
