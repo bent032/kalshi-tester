@@ -138,35 +138,31 @@
  "trades": [],
  "waiting": [],
  "offers": {
-  "KXLOWTNYC-26DEC27-B32.5": {
-   "price": 98.0,
-   "hour": 12,
-   "seen": 1798392670.387128
-  },
   "KXLOWTCHI-26DEC27-B27.5": {
    "price": 98.0,
-   "hour": 11,
-   "seen": 1798390815.469293
-  },
-  "KXLOWTSFO-26DEC27-B44.5": {
-   "price": 94.0,
-   "hour": 9,
-   "seen": 1798390936.28902
-  },
-  "KXLOWTSAN-26DEC27-B42.5": {
-   "price": 92.0,
-   "hour": 9,
-   "seen": 1798391076.355733
+   "hour": 12,
+   "seen": 1798394575.606828
   },
   "KXLOWTAUS-26DEC27-T43": {
    "price": 98.0,
-   "hour": 11,
-   "seen": 1798391442.203846
+   "hour": 12,
+   "seen": 1798394575.606828
+  },
+  "KXLOWTSFO-26DEC27-B44.5": {
+   "price": 94.0,
+   "hour": 10,
+   "seen": 1798394644.817375
+  },
+  "KXLOWTSAN-26DEC27-B42.5": {
+   "price": 98.0,
+   "hour": 10,
+   "seen": 1798394575.606828
   }
  },
  "budget": {
   "KXLOWTMIA-26DEC27": 79.84,
   "KXLOWTNYC-26DEC27": 0.96,
-  "KXLOWTSFO-26DEC27": 76.06
+  "KXLOWTSFO-26DEC27": 76.06,
+  "KXLOWTAUS-26DEC27": 87.06
  }
 }
