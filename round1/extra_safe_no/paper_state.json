@@ -4,6 +4,12 @@
  "open": [],
  "trades": [],
  "waiting": [],
- "offers": {},
+ "offers": {
+  "KXLOWTNYC-26DEC27-B32.5": {
+   "price": 98.0,
+   "hour": 10,
+   "seen": 1798386147.568658
+  }
+ },
  "budget": {}
 }
