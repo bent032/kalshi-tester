@@ -3,11 +3,11 @@ Downloads Kalshi's past 15-minute Bitcoin, Ethereum and Solana markets (public d
 
   python download.py --out DIR --from 2026-09-27 --to 2026-12-26 --minutes 320
 
-Newest day first, in three passes, so the most useful data is there early:
-  1. markets/DAY.csv.gz   every market: target, final average, result, volume
-     minutes/DAY.csv.gz   Kalshi's price once a minute (bid and ask: open, high, low, close)
-  2. last5/COIN/DAY.csv.gz    every trade in the last 5 minutes, summed up per second
-  3. first10/COIN/DAY.csv.gz  the same for the first 10 minutes
+In this order, so the most useful data is there early (Bitcoin has by far the most trades, so it goes last):
+  1. markets/DAY.csv.gz         every market: target, final average, result, volume
+  2. last5/COIN/DAY.csv.gz      every trade in the last 5 minutes, summed up per second
+  3. minutes/DAY.csv.gz         Kalshi's price once a minute (bid and ask: open, high, low, close)
+  4. first10/COIN/DAY.csv.gz    every trade in the first 10 minutes
 
 A file that exists is finished, so the script can be stopped and started again at any time.
 
@@ -133,15 +133,30 @@ def is_old(m, cutoff):
     return epoch(m.get("settlement_ts") or m["close_time"]) < cutoff
 
 
+def span(markets):
+    return dict(start_ts=int(min(epoch(m["open_time"]) for m in markets)),
+                end_ts=int(max(epoch(m["close_time"]) for m in markets)))
+
+
+def minute_batches(markets):
+    """Kalshi allows 10,000 minutes a request, counted as markets x length of the whole time span."""
+    out = []
+    for m in sorted(markets, key=lambda m: m["open_time"]):
+        if out:
+            t = span(out[-1] + [m])
+            if len(out[-1]) < 99 and (len(out[-1]) + 1) * ((t["end_ts"] - t["start_ts"]) / 60 + 1) <= 9000:
+                out[-1].append(m)
+                continue
+        out.append([m])
+    return out
+
+
 def day_minutes(api, pool, markets, cutoff):
     """One row per market and minute. Old markets must be asked for one at a time."""
     new = [m for m in markets if not is_old(m, cutoff)]
     got = {}
-    # up to 10,000 minutes a request, counted as markets x minutes asked for: 42 markets x 3.5 hours fits
     for r in pool.map(lambda c: api.get("/markets/candlesticks", market_tickers=",".join(m["ticker"] for m in c),
-                                        start_ts=int(min(epoch(m["open_time"]) for m in c)),
-                                        end_ts=int(max(epoch(m["close_time"]) for m in c)),
-                                        period_interval=1), chunks(new, 42)):
+                                        **span(c), period_interval=1), minute_batches(new)):
         for x in r.get("markets", []):
             got[x["market_ticker"]] = x["candlesticks"]
 
@@ -215,26 +230,33 @@ def run(out, first_day, last_day, minutes, save=lambda note: None):
     with ThreadPoolExecutor(WORKERS) as pool:
         try:
             for day in days:
-                if os.path.exists(path("minutes", day)):
+                if os.path.exists(path("markets", day)):
                     continue
                 ms = day_markets(api, pool, day)
-                rows = day_minutes(api, pool, ms, cutoff)
                 write(path("markets", day), MARKET_FIELDS, [
                     [m["ticker"], m["ticker"].split("-")[0], m["open_time"], m["close_time"], m.get("floor_strike"),
                      m.get("expiration_value"), m["result"], m.get("volume_fp", m.get("volume"))] for m in ms])
-                write(path("minutes", day), MINUTE_FIELDS, rows)
-                note(f"{day}: {len(ms)} markets, {len(rows)} minutes")
-                save(f"markets {day}")
-            for kind, first, last in (("last5", 300, 0), ("first10", 900, 300)):
-                for day in days:
-                    for s in SERIES:
-                        p = path(f"{kind}/{s}", day)
-                        if os.path.exists(p):
-                            continue
-                        ms = [dict(m, settlement_ts=None) for m in read(path("markets", day)) if m["series"] == s]
-                        rows = [r for part in pool.map(lambda m: market_trades(api, m, first, last, cutoff), ms) for r in part]
-                        write(p, TRADE_FIELDS, rows)
-                        note(f"{kind} {s} {day}: {len(rows)} seconds with trades")
+                note(f"{day}: {len(ms)} markets")
+            save("markets")
+            old_first = sorted(days, key=lambda d: (d >= date.fromtimestamp(cutoff), -d.toordinal()))
+            for kind, first, last in (("last5", 300, 0), ("minutes", 0, 0), ("first10", 900, 300)):
+                if kind == "minutes":
+                    for day in days:
+                        if not os.path.exists(path("minutes", day)):
+                            rows = day_minutes(api, pool, read(path("markets", day)), cutoff)
+                            write(path("minutes", day), MINUTE_FIELDS, rows)
+                            note(f"minutes {day}: {len(rows)}")
+                            save(f"minutes {day}")
+                    continue
+                jobs = [(s, d) for d in days for s in ("KXETH15M", "KXSOL15M")] + [("KXBTC15M", d) for d in old_first]
+                for s, day in jobs:
+                    p = path(f"{kind}/{s}", day)
+                    if os.path.exists(p):
+                        continue
+                    ms = [m for m in read(path("markets", day)) if m["series"] == s]
+                    rows = [r for part in pool.map(lambda m: market_trades(api, m, first, last, cutoff), ms) for r in part]
+                    write(p, TRADE_FIELDS, rows)
+                    note(f"{kind} {s} {day}: {len(rows)} seconds with trades")
                     save(f"{kind} {day}")
         except Stop:
             pool.shutdown(cancel_futures=True)
