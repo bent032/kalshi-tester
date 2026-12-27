@@ -1,6 +1,6 @@
 {
  "start": 1000.0,
- "cash": 839.28,
+ "cash": 838.3,
  "open": [
   {
    "ticker": "KXLOWTNYC-26DEC27-B32.5",
@@ -109,6 +109,18 @@
    "fee": 0.0,
    "bought_at": "2026-12-27T20:07:37+00:00",
    "why": "patient offer taken"
+  },
+  {
+   "ticker": "KXLOWTSFO-26DEC27-B44.5",
+   "city": "San Francisco",
+   "range": "44\u00b0 to 45\u00b0",
+   "side": "no",
+   "contracts": 1,
+   "ask": 98.0,
+   "cost": 0.98,
+   "fee": 0.0,
+   "bought_at": "2026-12-27T20:17:52+00:00",
+   "why": "patient offer taken"
   }
  ],
  "trades": [],
@@ -117,7 +129,7 @@
   "KXLOWTSFO-26DEC27-B44.5": {
    "price": 98.0,
    "hour": 12,
-   "seen": 1798402057.719076
+   "seen": 1798402460.269393
   },
   "KXLOWTSAN-26DEC27-B42.5": {
    "price": 98.0,
@@ -128,7 +140,7 @@
  "budget": {
   "KXLOWTNYC-26DEC27": 0.04,
   "KXLOWTAUS-26DEC27": 90.0,
-  "KXLOWTSFO-26DEC27": 59.62,
+  "KXLOWTSFO-26DEC27": 58.64,
   "KXLOWTSAN-26DEC27": 56.59
  }
 }
