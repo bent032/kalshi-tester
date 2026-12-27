@@ -16,3 +16,12 @@ Three months of Kalshi's Bitcoin, Ethereum and Solana 15-minute markets (Sep 27 
 Checks on Dec 25: 99% of the trade prices were within 1c of the prices our own bot recorded that second, and the coin prices gave the right result for all 288 markets.
 
 Trades show the price someone really paid, not how many contracts were on offer. Seconds without a trade have no price, so carry the last one forward or use the minute prices.
+
+## Backtesting on it
+
+```
+git clone --depth 1 --branch history-data https://github.com/bent032/kalshi-tester.git history_data
+python history/backtest_history.py --data history_data
+```
+
+`markets.py` rebuilds the bid, the ask and the model's odds for every second, and `backtest_history.py` runs the live bot's own rules on them. Checked on 472 Ethereum and Solana markets that our bot also recorded: the rebuilt prices were 0.4c off on average, and the strats made about the same trades as on our own recordings.
