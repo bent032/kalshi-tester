@@ -29,8 +29,8 @@ python -m unittest        # offline tests
 
 ## Backtest (minute-by-minute Kalshi prices, $1,000 start, 10% bets, fees included)
 
-About 150 rules were tried on practice weeks (Aug 1 to Sep 29 for daily, Nov 14 to Dec 8 for both). The numbers
-below are from other weeks: daily Sep 30 to Nov 13 and Dec 9 to 26, hourly part of Oct 22 to Nov 13
+About 150 rules were tried on practice weeks (Aug 2 to Sep 29 for daily, Nov 14 to Dec 8 for both). The numbers
+below are from other weeks: daily Sep 30 to Nov 13 and Dec 9 to 26, hourly part of Oct 21 to Nov 13
 and Dec 9 to 26. "1¢ worse" pays 1¢ more on every bet.
 
 | Strat | Practice balance | Bets | Won | Balance | 1¢ worse |
@@ -41,8 +41,8 @@ and Dec 9 to 26. "1¢ worse" pays 1¢ more on every bet.
 | `hour_hot` | $947 | 334 | 93.4% | $2,650 | $1,856 |
 | `hour_safe` | $1,711 | 621 | 97.3% | $1,699 | $931 |
 
-- The daily favorites are the strongest: 80 to 90¢ sides won more often than their price in nearly every
-  4 to 8 hour window tested. The three daily strats often bet on the same move, so they win and lose together.
+- The daily favorites are the strongest: 80 to 90¢ sides won clearly more often than their price
+  when bought from 6.5 to 4 hours before the end, but not when starting 3, 7, 9 or 10 hours before. The three daily strats often bet on the same move, so they win and lose together.
 - The hourly strats are thin. `hour_safe` loses money if fills are 1¢ worse, and `hour_hot` lost a little in
   the practice weeks and was added after its results on the other weeks were seen.
 - What lost: buying cheap long shots, betting on a Bitcoin price model against Kalshi's price, trading price
