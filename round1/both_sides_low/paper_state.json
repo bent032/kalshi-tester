@@ -1,6 +1,6 @@
 {
  "start": 1000.0,
- "cash": 866.72,
+ "cash": 805.96,
  "open": [
   {
    "ticker": "KXLOWTMIA-26DEC27-B63.5",
@@ -157,27 +157,76 @@
    "fee": 0.0,
    "bought_at": "2026-12-27T17:05:26+00:00",
    "why": "patient offer taken"
+  },
+  {
+   "ticker": "KXLOWTSFO-26DEC27-B44.5",
+   "city": "San Francisco",
+   "range": "44\u00b0 to 45\u00b0",
+   "side": "no",
+   "contracts": 30,
+   "ask": 98.0,
+   "cost": 29.4,
+   "fee": 0.0,
+   "bought_at": "2026-12-27T20:07:37+00:00",
+   "why": "patient offer taken"
+  },
+  {
+   "ticker": "KXLOWTSFO-26DEC27-B44.5",
+   "city": "San Francisco",
+   "range": "44\u00b0 to 45\u00b0",
+   "side": "no",
+   "contracts": 1,
+   "ask": 98.0,
+   "cost": 0.98,
+   "fee": 0.0,
+   "bought_at": "2026-12-27T20:07:37+00:00",
+   "why": "patient offer taken"
+  },
+  {
+   "ticker": "KXLOWTSAN-26DEC27-B42.5",
+   "city": "San Diego",
+   "range": "42\u00b0 to 43\u00b0",
+   "side": "no",
+   "contracts": 27,
+   "ask": 98.0,
+   "cost": 26.46,
+   "fee": 0.0,
+   "bought_at": "2026-12-27T20:07:37+00:00",
+   "why": "patient offer taken"
+  },
+  {
+   "ticker": "KXLOWTSAN-26DEC27-B42.5",
+   "city": "San Diego",
+   "range": "42\u00b0 to 43\u00b0",
+   "side": "no",
+   "contracts": 4,
+   "ask": 98.0,
+   "cost": 3.92,
+   "fee": 0.0,
+   "bought_at": "2026-12-27T20:07:37+00:00",
+   "why": "patient offer taken"
   }
  ],
  "trades": [],
  "waiting": [],
  "offers": {
-  "KXLOWTOKC-26DEC27-B32.5 yes": {
-   "price": 92.0,
-   "hour": 13,
-   "seen": 1798399253.850086
+  "KXLOWTSFO-26DEC27-B44.5": {
+   "price": 98.0,
+   "hour": 12,
+   "seen": 1798402057.719076
   },
   "KXLOWTSAN-26DEC27-B42.5": {
    "price": 98.0,
-   "hour": 11,
-   "seen": 1798398006.513547
+   "hour": 12,
+   "seen": 1798402030.740829
   }
  },
  "budget": {
   "KXLOWTMIA-26DEC27": 79.84,
   "KXLOWTATL-26DEC27": 94.1,
   "KXLOWTNYC-26DEC27": 0.58,
-  "KXLOWTSFO-26DEC27": 75.67,
-  "KXLOWTAUS-26DEC27": 86.67
+  "KXLOWTSFO-26DEC27": 45.29,
+  "KXLOWTAUS-26DEC27": 86.67,
+  "KXLOWTSAN-26DEC27": 53.25
  }
 }

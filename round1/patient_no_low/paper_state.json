@@ -1,6 +1,6 @@
 {
  "start": 1000.0,
- "cash": 870.6,
+ "cash": 809.84,
  "open": [
   {
    "ticker": "KXLOWTMIA-26DEC27-B63.5",
@@ -133,21 +133,75 @@
    "fee": 0.0,
    "bought_at": "2026-12-27T17:05:26+00:00",
    "why": "patient offer taken"
+  },
+  {
+   "ticker": "KXLOWTSFO-26DEC27-B44.5",
+   "city": "San Francisco",
+   "range": "44\u00b0 to 45\u00b0",
+   "side": "no",
+   "contracts": 30,
+   "ask": 98.0,
+   "cost": 29.4,
+   "fee": 0.0,
+   "bought_at": "2026-12-27T20:07:37+00:00",
+   "why": "patient offer taken"
+  },
+  {
+   "ticker": "KXLOWTSFO-26DEC27-B44.5",
+   "city": "San Francisco",
+   "range": "44\u00b0 to 45\u00b0",
+   "side": "no",
+   "contracts": 1,
+   "ask": 98.0,
+   "cost": 0.98,
+   "fee": 0.0,
+   "bought_at": "2026-12-27T20:07:37+00:00",
+   "why": "patient offer taken"
+  },
+  {
+   "ticker": "KXLOWTSAN-26DEC27-B42.5",
+   "city": "San Diego",
+   "range": "42\u00b0 to 43\u00b0",
+   "side": "no",
+   "contracts": 27,
+   "ask": 98.0,
+   "cost": 26.46,
+   "fee": 0.0,
+   "bought_at": "2026-12-27T20:07:37+00:00",
+   "why": "patient offer taken"
+  },
+  {
+   "ticker": "KXLOWTSAN-26DEC27-B42.5",
+   "city": "San Diego",
+   "range": "42\u00b0 to 43\u00b0",
+   "side": "no",
+   "contracts": 4,
+   "ask": 98.0,
+   "cost": 3.92,
+   "fee": 0.0,
+   "bought_at": "2026-12-27T20:07:37+00:00",
+   "why": "patient offer taken"
   }
  ],
  "trades": [],
  "waiting": [],
  "offers": {
+  "KXLOWTSFO-26DEC27-B44.5": {
+   "price": 98.0,
+   "hour": 12,
+   "seen": 1798402057.719076
+  },
   "KXLOWTSAN-26DEC27-B42.5": {
    "price": 98.0,
-   "hour": 11,
-   "seen": 1798398006.513547
+   "hour": 12,
+   "seen": 1798402030.740829
   }
  },
  "budget": {
   "KXLOWTMIA-26DEC27": 79.84,
   "KXLOWTNYC-26DEC27": 0.96,
-  "KXLOWTSFO-26DEC27": 76.06,
-  "KXLOWTAUS-26DEC27": 87.06
+  "KXLOWTSFO-26DEC27": 45.68,
+  "KXLOWTAUS-26DEC27": 87.06,
+  "KXLOWTSAN-26DEC27": 53.64
  }
 }
