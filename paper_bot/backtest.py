@@ -203,7 +203,7 @@ def simulate(rows, result, cfg, rng=None, cache=None, close=None):
 # The account: every trade in time order from one balance
 # ----------------------------------------------------------------------------
 
-def replay(trades, cfg, start=START):
+def replay(trades, cfg, start=START, max_bet=None):
     """Bets `stake` of the cash left at that moment. Fills in each trade's pnl and bet size."""
     events = sorted([(t["opened"], 1, k) for k, t in enumerate(trades)]
                     + [(t["closed"], 0, k) for k, t in enumerate(trades)])
@@ -214,6 +214,8 @@ def replay(trades, cfg, start=START):
         if opening:
             px = min(99, t["entry"] + buy_slip(t["entry"]))
             n = bot.contracts_for(cash, t["stake"], px)
+            if max_bet:
+                n = min(n, int(max_bet / (px / 100)))
             if n < 1:
                 continue
             cost = n * px / 100 + bot.taker_fee(n, px, fee)
