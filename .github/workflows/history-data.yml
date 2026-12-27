@@ -1,0 +1,61 @@
+name: Download past markets
+
+# Downloads Kalshi's past 15-minute crypto markets to the history-data branch.
+# Stops by itself when everything is there; until then each run starts the next one.
+
+on:
+  workflow_dispatch:
+    inputs:
+      from:
+        description: "First day (UTC)"
+        default: "2026-09-27"
+      to:
+        description: "Last day (UTC)"
+        default: "2026-12-26"
+      minutes:
+        description: "How many minutes to run (max ~330)"
+        default: "330"
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: history-data
+  cancel-in-progress: false
+
+jobs:
+  download:
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    env:
+      FROM: ${{ inputs.from }}
+      TO: ${{ inputs.to }}
+      MINUTES: ${{ inputs.minutes }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Get what is already downloaded
+        run: |
+          url="https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          if git ls-remote --exit-code "$url" refs/heads/history-data > /dev/null; then
+            git clone -q --depth 1 --branch history-data "$url" data_out
+          else
+            git init -q -b history-data data_out
+            git -C data_out remote add origin "$url"
+          fi
+          git -C data_out config user.name "paper-bot"
+          git -C data_out config user.email "paper-bot@users.noreply.github.com"
+          git -C data_out config push.autoSetupRemote true
+
+      - name: Download
+        id: download
+        run: python history/download.py --out data_out --from "$FROM" --to "$TO" --minutes "$MINUTES" --git-save
+
+      # Only after a full-length run, so a problem can't make it loop quickly.
+      - name: Start the next run
+        if: ${{ !cancelled() && steps.download.outputs.done == 'false' && inputs.minutes == '330' }}
+        run: gh workflow run history-data.yml --repo "$GITHUB_REPOSITORY" --ref main -f from="$FROM" -f to="$TO"
