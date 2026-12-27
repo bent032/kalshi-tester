@@ -1,0 +1,18 @@
+{
+  "round": "round1",
+  "run": ["day_favorite", "day_favorite_patient", "day_safe", "hour_safe", "hour_hot"],
+  "starting_paper_balance": 1000.0,
+  "stake_fraction": 0.10,
+  "min_fill_fraction": 0.5,
+  "stop_after_trades": 100,
+  "taker_fee_rate": 0.07,
+  "max_slip_cents": 1,
+
+  "strategies": {
+    "day_favorite":         {"market": "daily",  "how": "buy",  "min_price": 80, "max_price": 89.9, "first_minute": 360, "last_minute": 60,  "max_gap": 4},
+    "day_favorite_patient": {"market": "daily",  "how": "post", "min_price": 80, "max_price": 89.9, "first_minute": 360, "last_minute": 120, "max_gap": 99},
+    "day_safe":             {"market": "daily",  "how": "buy",  "min_price": 90, "max_price": 97,   "first_minute": 360, "last_minute": 120, "max_gap": 4},
+    "hour_safe":            {"market": "hourly", "how": "buy",  "min_price": 95, "max_price": 97.9, "first_minute": 25,  "last_minute": 10,  "max_gap": 3},
+    "hour_hot":             {"market": "hourly", "how": "buy",  "min_price": 80, "max_price": 97,   "first_minute": 25,  "last_minute": 4,   "max_gap": 2, "needs_hot_btc": true}
+  }
+}
