@@ -40,6 +40,7 @@ KALSHI = ("https://api.elections.kalshi.com/trade-api/v2",
 NEW_YORK = ZoneInfo("America/New_York")
 MONTHS = ("JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC")
 DAILY_HOUR = 17
+FEED = {"last": "not read yet"}     # where the last Bitcoin prices came from, shown with the balances
 
 
 def utcnow():
@@ -78,7 +79,9 @@ def btc_minutes():
             req = urllib.request.Request(url, headers={"User-Agent": "btc-paper-bot/1.0"})
             with urllib.request.urlopen(req, timeout=10) as r:
                 got = sorted((int(c[0]), float(c[close])) for c in rows(json.loads(r.read())))
-            return [p for t, p in got if t < start]
+            prices = [p for t, p in got if t < start]
+            FEED["last"] = f"{name}, {len(prices)} minutes, latest ${prices[-1]:,.2f}, read {utcnow():%Y-%m-%d %H:%M} UTC"
+            return prices
         except (OSError, ValueError, KeyError, StopIteration, IndexError, TypeError) as e:
             say(f"No Bitcoin prices from {name}: {e}")
     raise ConnectionError("no Bitcoin prices")
@@ -432,6 +435,10 @@ class Bot:
     def run(self, minutes, save):
         """One pass at the top of every minute, the same rhythm as the backtest."""
         end, saved, last = time.time() + minutes * 60, 0, None
+        try:
+            self.btc()      # only to show in the results that the price feed works
+        except ConnectionError as e:
+            FEED["last"] = str(e)
         while True:
             self.step()
             state = [(a.bets(), a.s["cash"]) for a in self.acct.values()]
@@ -457,7 +464,8 @@ def git_save(folder, bot):
     def git(*a):
         return subprocess.run(["git", "-C", folder, *a], capture_output=True, text=True)
     with open(os.path.join(folder, "README.md"), "w") as f:
-        f.write(f"# BTC hourly and daily paper bot\n\nUpdated {utcnow():%Y-%m-%d %H:%M} UTC\n\n{bot.report()}\n")
+        f.write(f"# BTC hourly and daily paper bot\n\nUpdated {utcnow():%Y-%m-%d %H:%M} UTC\n\n{bot.report()}\n\n"
+                f"Bitcoin prices: {FEED['last']}\n")
     git("add", "-A")
     if git("diff", "--cached", "--quiet").returncode:
         git("commit", "-m", f"btc bot results {utcnow():%Y-%m-%dT%H:%MZ}")
