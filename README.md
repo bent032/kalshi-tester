@@ -1,3 +1,16 @@
 # BTC hourly and daily paper bot
 
-Balances appear here once the bot has run.
+Updated 2026-12-27 05:22 UTC
+
+| Strat | Balance | Total profit | Settled | Won | Open bets |
+|---|---|---|---|---|---|
+| day_favorite_patient | $1,000.00 | $+0.00 | 0 | 0 | 0 |
+| day_dip | $1,000.00 | $+0.00 | 0 | 0 | 0 |
+| day_favorite | $1,000.00 | $+0.00 | 0 | 0 | 0 |
+| day_two_ways | $1,000.00 | $+0.00 | 0 | 0 | 0 |
+| day_calm | $1,000.00 | $+0.00 | 0 | 0 | 0 |
+| day_far | $1,000.00 | $+0.00 | 0 | 0 | 0 |
+| day_steady | $1,000.00 | $+0.00 | 0 | 0 | 0 |
+| day_safe | $1,000.00 | $+0.00 | 0 | 0 | 0 |
+| hour_hot | $1,000.00 | $+0.00 | 0 | 0 | 0 |
+| hour_safe | $1,000.00 | $+0.00 | 0 | 0 | 0 |
