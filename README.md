@@ -1,11 +1,11 @@
 # BTC hourly and daily paper bot
 
-Updated 2026-12-27 16:02 UTC
+Updated 2026-12-27 16:04 UTC
 
 | Strat | Balance | Total profit | Settled | Won | Open bets |
 |---|---|---|---|---|---|
 | hour_hot | $1,053.73 | $+53.73 | 7 | 7 | 0 |
-| day_favorite_patient | $1,000.00 | $+0.00 | 0 | 0 | 0 |
+| day_favorite_patient | $1,000.00 | $+0.00 | 0 | 0 | 1 |
 | day_dip | $1,000.00 | $+0.00 | 0 | 0 | 0 |
 | day_steady | $1,000.00 | $+0.00 | 0 | 0 | 0 |
 | day_far | $998.60 | $-1.40 | 0 | 0 | 1 |
