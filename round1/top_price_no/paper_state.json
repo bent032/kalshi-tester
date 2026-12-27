@@ -1,0 +1,9 @@
+{
+ "start": 1000.0,
+ "cash": 1000.0,
+ "open": [],
+ "trades": [],
+ "waiting": [],
+ "offers": {},
+ "budget": {}
+}
