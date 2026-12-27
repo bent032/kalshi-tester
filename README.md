@@ -15,4 +15,4 @@ Updated 2026-12-27 10:54 UTC
 | day_steady | $1,000.00 | $+0.00 | 0 | 0 | 0 |
 | day_safe | $1,000.00 | $+0.00 | 0 | 0 | 0 |
 
-Bitcoin prices: Coinbase, 350 minutes, latest $49,743.20, read 2026-12-27 10:54 UTC
+Bitcoin prices: Coinbase, 350 minutes, latest $49,765.58, read 2026-12-27 10:54 UTC
