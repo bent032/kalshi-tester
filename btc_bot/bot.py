@@ -7,8 +7,14 @@ bet per market time, and holds it until Kalshi settles. Strats are settings in c
   buy   pay the asking price for a side (Yes or No) once it is in the price range
   post  offer to buy at the best bid and wait. Counted as bought only when someone then trades at a
         worse price than ours, which means our offer must have been taken.
-With "needs_hot_btc", the strat only bets while Bitcoin has moved more in the last 15 minutes than it
-usually did over the last 4 hours.
+  both  buy the busiest Yes and the busiest No in the price range together, the same number of each, so
+        the pair wins as long as Bitcoin ends between the two prices.
+Extra conditions a strat can have:
+  btc              "hot": Bitcoin moved more in the last 15 minutes than it usually did over the last 4 hours.
+                   "calm": it moved less in the last hour than over the last 4 hours.
+  min_distance_pct Bitcoin is already at least this far past the market's price, on our side.
+  dropped_cents    our side costs at least this much less than an hour ago.
+  steady_above     our side's bid never went below this in the last two hours (looked at every 5 minutes).
 The bot only READS public data. It has no Kalshi account, API key or order code.
 
 Run:  python bot.py --minutes 330 [--data-dir DIR] [--git-save]
@@ -134,6 +140,17 @@ def fill(offered, budget, limit):
     return n, round(spent / n * 100, 4) if n else None
 
 
+def take(offered, n, limit):
+    """Buy up to n contracts at or below `limit` cents. Returns (contracts, average price in cents)."""
+    got, spent = 0, 0.0
+    for ask, size in offered:
+        if ask > limit:
+            break
+        k = min(int(size), n - got)
+        got, spent = got + k, spent + k * ask
+    return got, round(spent / got, 4) if got else None
+
+
 def candidates(s, markets, left, recent):
     """Sides that fit strat settings `s` with `left` minutes to go, busiest market in the last minute first.
     `recent` = {ticker: contracts traded in the last minute}. Returns [(market, side, price)]."""
@@ -142,16 +159,45 @@ def candidates(s, markets, left, recent):
     out = []
     for m in markets:
         for side, bid, ask in quotes(m):
-            price = ask if s["how"] == "buy" else bid
+            price = bid if s["how"] == "post" else ask
             if s["min_price"] <= price <= s["max_price"] and ask - bid <= s["max_gap"]:
                 out.append((m, side, price))
     return sorted(out, key=lambda c: -recent.get(c[0]["ticker"], 0))
 
 
-def is_hot(prices):
-    """Has Bitcoin moved more per minute in the last 15 minutes than over the last 4 hours?"""
+def btc_mood(prices, mood):
+    """Is Bitcoin "hot" or "calm" right now, compared with its usual minute-to-minute moves over 4 hours?"""
     moves = [math.log(b / a) ** 2 for a, b in zip(prices, prices[1:])][-240:]
-    return len(moves) == 240 and sum(moves[-15:]) / 15 > sum(moves) / 240
+    if len(moves) < 240:
+        return False
+    usual = sum(moves) / 240
+    return sum(moves[-15:]) / 15 > usual if mood == "hot" else sum(moves[-60:]) / 60 < usual
+
+
+def past_line(m, side, btc):
+    """How far Bitcoin is past the market's price, in percent, counted from our side."""
+    gap = (btc / float(m["floor_strike"]) - 1) * 100
+    return gap if side == "yes" else -gap
+
+
+def side_history(candles, side):
+    """{minute: (bid, ask)} for one side, from Kalshi's one-minute candles."""
+    out = {}
+    for c in candles:
+        bid, ask = cents(c["yes_bid"].get("close_dollars")), cents(c["yes_ask"].get("close_dollars"))
+        if bid is not None and ask is not None:
+            out[c["end_period_ts"]] = (bid, ask) if side == "yes" else (100 - ask, 100 - bid)
+    return out
+
+
+def dropped(history, minute, middle, cents_needed):
+    old = history.get(minute - 3600)
+    return bool(old) and sum(old) / 2 - middle >= cents_needed
+
+
+def steady(history, minute, floor):
+    seen = [history.get(minute - 300 * k) for k in range(1, 25)]
+    return all(seen) and min(bid for bid, _ in seen) >= floor
 
 
 def traded_through(trades, side, price):
@@ -189,7 +235,17 @@ class Account:
         return round(self.s["cash"] + sum(p["cost"] for p in self.s["open"]), 2)
 
     def bets(self):
-        return len(self.s["open"]) + len(self.s["trades"])
+        """Market times we bet on. Both halves of a pair count as one bet."""
+        return len({p["ticker"].rsplit("-", 1)[0] for p in self.s["open"] + self.s["trades"]})
+
+    def settled(self):
+        """{market time: profit} for the bets that are fully settled."""
+        still_open, out = {p["ticker"].rsplit("-", 1)[0] for p in self.s["open"]}, {}
+        for t in self.s["trades"]:
+            event = t["ticker"].rsplit("-", 1)[0]
+            if event not in still_open:
+                out[event] = out.get(event, 0) + t["pnl"]
+        return out
 
     def has_event(self, event):
         return any(p["ticker"].rsplit("-", 1)[0] == event for p in self.s["open"] + self.s["trades"])
@@ -275,13 +331,16 @@ class Bot:
 
     def trade(self, name, markets, left, recent, now):
         s, a = self.cfg["strategies"][name], self.acct[name]
-        stake = a.s["cash"] * self.cfg["stake_fraction"]
+        stake = a.s["cash"] * s.get("stake_fraction", self.cfg["stake_fraction"])
         if s["how"] == "post":
             if not self.collect(name, stake, left, recent, now):
                 self.posted[name] = (now, candidates(s, markets, left, recent))
             return
         found = candidates(s, markets, left, recent)
-        if found and s.get("needs_hot_btc") and not is_hot(self.btc()):
+        if found:
+            found = self.passes(s, found, now)
+        if s["how"] == "both":
+            self.buy_pair(name, found, stake, left, now)
             return
         for m, side, ask in found:
             limit = ask + self.cfg["max_slip_cents"]
@@ -289,6 +348,45 @@ class Bot:
             if n and n * avg / 100 >= stake * self.cfg["min_fill_fraction"]:
                 if self.record(name, m, side, n, avg, fee(n, avg, self.cfg["taker_fee_rate"]), left, now):
                     return
+
+    def passes(self, s, found, now):
+        """Keep the candidates that meet the strat's extra conditions."""
+        if "btc" in s or "min_distance_pct" in s:
+            prices = self.btc()
+            if "btc" in s and not btc_mood(prices, s["btc"]):
+                return []
+            if "min_distance_pct" in s:
+                found = [c for c in found if past_line(c[0], c[1], prices[-1]) >= s["min_distance_pct"]]
+        if found and ("dropped_cents" in s or "steady_above" in s):
+            minute = int(now.timestamp() + 30) // 60 * 60
+            got = self.get("/markets/candlesticks", market_tickers=",".join({c[0]["ticker"] for c in found}),
+                           start_ts=minute - 7500, end_ts=minute, period_interval=1)["markets"]
+            candles = {m["market_ticker"]: m["candlesticks"] for m in got}
+            keep = []
+            for m, side, ask in found:
+                h = side_history(candles.get(m["ticker"], []), side)
+                bid = next(b for q, b, _ in quotes(m) if q == side)
+                if "dropped_cents" in s and not dropped(h, minute, (bid + ask) / 2, s["dropped_cents"]):
+                    continue
+                if "steady_above" in s and not (bid >= s["steady_above"] and steady(h, minute, s["steady_above"])):
+                    continue
+                keep.append((m, side, ask))
+            found = keep
+        return found
+
+    def buy_pair(self, name, found, stake, left, now):
+        legs = [next((c for c in found if c[1] == side), None) for side in ("yes", "no")]
+        if not all(legs):
+            return
+        want = int(stake / (sum(c[2] for c in legs) / 100))
+        books = [offers(self.get(f"/markets/{m['ticker']}/orderbook"), side) for m, side, _ in legs]
+        limits = [ask + self.cfg["max_slip_cents"] for _, _, ask in legs]
+        n = min(take(b, want, top)[0] for b, top in zip(books, limits))
+        if n < 1 or n < want * self.cfg["min_fill_fraction"]:
+            return
+        for (m, side, _), book, top in zip(legs, books, limits):
+            avg = take(book, n, top)[1]
+            self.record(name, m, side, n, avg, fee(n, avg, self.cfg["taker_fee_rate"]), left, now)
 
     def collect(self, name, stake, left, recent, now):
         """Was one of the offers we posted last minute taken? The first one taken is the bet."""
@@ -348,9 +446,9 @@ class Bot:
     def report(self):
         lines = ["| Strat | Balance | Total profit | Settled | Won | Open bets |", "|---|---|---|---|---|---|"]
         for n, a in sorted(self.acct.items(), key=lambda x: -x[1].balance):
-            t = a.s["trades"]
+            t = a.settled()
             lines.append(f"| {n} | ${a.balance:,.2f} | ${a.balance - a.s['start']:+,.2f} | {len(t)} | "
-                         f"{sum(x['pnl'] > 0 for x in t)} | {len(a.s['open'])} |")
+                         f"{sum(x > 0 for x in t.values())} | {len(a.s['open'])} |")
         return "\n".join(lines)
 
 

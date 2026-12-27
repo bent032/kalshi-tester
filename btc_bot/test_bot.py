@@ -14,18 +14,21 @@ CLOSE = datetime(2026, 12, 27, 22, tzinfo=UTC)      # 5pm New York
 
 def market(strike, bid, ask, volume=0, event="KXBTCD-26DEC2717"):
     return {"ticker": f"{event}-T{strike}", "status": "active", "yes_sub_title": f"${strike} or above",
-            "yes_bid_dollars": str(bid / 100), "yes_ask_dollars": str(ask / 100), "volume_fp": str(volume)}
+            "yes_bid_dollars": str(bid / 100), "yes_ask_dollars": str(ask / 100), "volume_fp": str(volume), "floor_strike": strike}
 
 
 class FakeKalshi:
     def __init__(self, markets, size=5000):
         self.markets, self.size, self.trades, self.results = markets, size, [], {}
+        self.candles = {}
 
     def __call__(self, path, **q):
         if path == "/markets":
             return {"markets": [m for m in self.markets if m["ticker"].startswith(q["event_ticker"] + "-")]}
         if path == "/markets/trades":
             return {"trades": [t for t in self.trades if t["ticker"] == q["ticker"]]}
+        if path == "/markets/candlesticks":
+            return {"markets": [{"market_ticker": k, "candlesticks": v} for k, v in self.candles.items()]}
         tk = path.split("/")[2]
         m = next(m for m in self.markets if m["ticker"] == tk)
         if path.endswith("/orderbook"):
@@ -119,9 +122,9 @@ class HotBitcoin(unittest.TestCase):
     hot = calm[:-15] + [50000 + 100 * (i % 2) for i in range(15)]
 
     def test_is_hot(self):
-        self.assertTrue(bot.is_hot(self.hot))
-        self.assertFalse(bot.is_hot(self.calm))
-        self.assertFalse(bot.is_hot(self.hot[-100:]))    # not enough history to tell
+        self.assertTrue(bot.btc_mood(self.hot, "hot"))
+        self.assertFalse(bot.btc_mood(self.calm, "hot"))
+        self.assertFalse(bot.btc_mood(self.hot[-100:], "hot"))    # not enough history to tell
 
     def test_only_bets_when_hot(self):
         hour = CLOSE + timedelta(hours=1)
@@ -139,6 +142,59 @@ class HotBitcoin(unittest.TestCase):
                     FakeKalshi([market(1, 90, 91, event=bot.event_ticker(hour))]), down)
         b.step(hour - timedelta(minutes=20))
         self.assertEqual(b.acct["hour_hot"].bets(), 0)
+
+
+class ExtraConditions(unittest.TestCase):
+    now = CLOSE - timedelta(minutes=240)
+
+    def run_one(self, strat, markets, history=(), btc=None):
+        """history: {minutes ago: (yes bid, yes ask)} for the first market."""
+        api = FakeKalshi(markets)
+        api.candles = {markets[0]["ticker"]: [
+            {"end_period_ts": int(self.now.timestamp()) - 60 * ago, "yes_bid": {"close_dollars": str(b / 100)},
+             "yes_ask": {"close_dollars": str(a / 100)}} for ago, (b, a) in dict(history).items()]}
+        b = bot.Bot(dict(CFG, run=[strat]), tempfile.mkdtemp(), api, lambda: btc)
+        b.step(self.now)
+        return b, api
+
+    def bets(self, *a, **k):
+        return self.run_one(*a, **k)[0].acct[a[0]].bets()
+
+    def test_dip_needs_a_drop_from_an_hour_ago(self):
+        self.assertEqual(self.bets("day_dip", [market(1, 80, 82)], {60: (90, 92)}), 1)
+        self.assertEqual(self.bets("day_dip", [market(1, 80, 82)], {60: (85, 87)}), 0)
+        self.assertEqual(self.bets("day_dip", [market(1, 80, 82)], {59: (90, 92)}), 0)
+        self.assertEqual(self.bets("day_dip", [market(1, 18, 20)], {60: (8, 10)}), 1)       # the No side
+
+    def test_steady_needs_two_hours_above_the_floor(self):
+        flat = {5 * k: (88, 89) for k in range(1, 25)}
+        self.assertEqual(self.bets("day_steady", [market(1, 88, 89)], flat), 1)
+        self.assertEqual(self.bets("day_steady", [market(1, 88, 89)], {**flat, 60: (70, 72)}), 0)
+        self.assertEqual(self.bets("day_steady", [market(1, 88, 89)], {k: v for k, v in flat.items() if k < 100}), 0)
+
+    def test_far_and_calm(self):
+        flat = [50000 + 10 * (i % 2) for i in range(300)]
+        self.assertEqual(self.bets("day_far", [market(49000, 84, 86)], btc=flat), 1)
+        self.assertEqual(self.bets("day_far", [market(49800, 84, 86)], btc=flat), 0)
+        self.assertEqual(self.bets("day_far", [market(51000, 14, 16)], btc=flat), 1)         # the No side
+        jumpy = [50000 + 100 * (i % 2) for i in range(240)]
+        self.assertEqual(self.bets("day_calm", [market(1, 84, 86)], btc=jumpy + flat[:60]), 1)
+        self.assertEqual(self.bets("day_calm", [market(1, 84, 86)], btc=flat[:240] + jumpy[:60]), 0)
+
+    def test_two_ways_buys_both_sides_and_counts_as_one_bet(self):
+        ms = [market(48000, 84, 85), market(50000, 15, 17)]
+        self.assertEqual(self.bets("day_two_ways", ms[:1]), 0)
+        b, api = self.run_one("day_two_ways", ms)
+        a = b.acct["day_two_ways"]
+        self.assertEqual([(p["side"], p["price"], p["contracts"]) for p in a.s["open"]], [("yes", 85, 58), ("no", 85, 58)])
+        self.assertEqual(a.bets(), 1)
+        api.results[ms[0]["ticker"]] = "yes"
+        b.step(CLOSE + timedelta(minutes=2))
+        self.assertEqual(a.settled(), {})                      # the other half is still open
+        api.results[ms[1]["ticker"]] = "yes"
+        b.step(CLOSE + timedelta(minutes=3))
+        self.assertLess(list(a.settled().values())[0], 0)
+        self.assertIn("| 1 | 0 | 0 |", b.report())
 
 
 class Posting(unittest.TestCase):
