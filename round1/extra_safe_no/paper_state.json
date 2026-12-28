@@ -1,6 +1,6 @@
 {
  "start": 1000.0,
- "cash": 800.72,
+ "cash": 787.7,
  "open": [
   {
    "ticker": "KXLOWTCHI-26DEC28-B26.5",
@@ -145,6 +145,174 @@
    "fee": 0.0,
    "bought_at": "2026-12-28T17:47:39+00:00",
    "why": "patient offer taken"
+  },
+  {
+   "ticker": "KXLOWTOKC-26DEC28-B27.5",
+   "city": "Oklahoma City",
+   "range": "27\u00b0 to 28\u00b0",
+   "side": "no",
+   "contracts": 1,
+   "ask": 93.0,
+   "cost": 0.93,
+   "fee": 0.0,
+   "bought_at": "2026-12-28T17:52:50+00:00",
+   "why": "patient offer taken"
+  },
+  {
+   "ticker": "KXLOWTOKC-26DEC28-B27.5",
+   "city": "Oklahoma City",
+   "range": "27\u00b0 to 28\u00b0",
+   "side": "no",
+   "contracts": 1,
+   "ask": 93.0,
+   "cost": 0.93,
+   "fee": 0.0,
+   "bought_at": "2026-12-28T17:52:50+00:00",
+   "why": "patient offer taken"
+  },
+  {
+   "ticker": "KXLOWTOKC-26DEC28-B27.5",
+   "city": "Oklahoma City",
+   "range": "27\u00b0 to 28\u00b0",
+   "side": "no",
+   "contracts": 1,
+   "ask": 93.0,
+   "cost": 0.93,
+   "fee": 0.0,
+   "bought_at": "2026-12-28T17:52:50+00:00",
+   "why": "patient offer taken"
+  },
+  {
+   "ticker": "KXLOWTOKC-26DEC28-B27.5",
+   "city": "Oklahoma City",
+   "range": "27\u00b0 to 28\u00b0",
+   "side": "no",
+   "contracts": 1,
+   "ask": 93.0,
+   "cost": 0.93,
+   "fee": 0.0,
+   "bought_at": "2026-12-28T17:52:50+00:00",
+   "why": "patient offer taken"
+  },
+  {
+   "ticker": "KXLOWTOKC-26DEC28-B27.5",
+   "city": "Oklahoma City",
+   "range": "27\u00b0 to 28\u00b0",
+   "side": "no",
+   "contracts": 1,
+   "ask": 93.0,
+   "cost": 0.93,
+   "fee": 0.0,
+   "bought_at": "2026-12-28T17:52:50+00:00",
+   "why": "patient offer taken"
+  },
+  {
+   "ticker": "KXLOWTOKC-26DEC28-B27.5",
+   "city": "Oklahoma City",
+   "range": "27\u00b0 to 28\u00b0",
+   "side": "no",
+   "contracts": 1,
+   "ask": 93.0,
+   "cost": 0.93,
+   "fee": 0.0,
+   "bought_at": "2026-12-28T17:52:50+00:00",
+   "why": "patient offer taken"
+  },
+  {
+   "ticker": "KXLOWTOKC-26DEC28-B27.5",
+   "city": "Oklahoma City",
+   "range": "27\u00b0 to 28\u00b0",
+   "side": "no",
+   "contracts": 1,
+   "ask": 93.0,
+   "cost": 0.93,
+   "fee": 0.0,
+   "bought_at": "2026-12-28T17:52:50+00:00",
+   "why": "patient offer taken"
+  },
+  {
+   "ticker": "KXLOWTOKC-26DEC28-B27.5",
+   "city": "Oklahoma City",
+   "range": "27\u00b0 to 28\u00b0",
+   "side": "no",
+   "contracts": 1,
+   "ask": 93.0,
+   "cost": 0.93,
+   "fee": 0.0,
+   "bought_at": "2026-12-28T17:52:50+00:00",
+   "why": "patient offer taken"
+  },
+  {
+   "ticker": "KXLOWTOKC-26DEC28-B27.5",
+   "city": "Oklahoma City",
+   "range": "27\u00b0 to 28\u00b0",
+   "side": "no",
+   "contracts": 1,
+   "ask": 93.0,
+   "cost": 0.93,
+   "fee": 0.0,
+   "bought_at": "2026-12-28T17:52:50+00:00",
+   "why": "patient offer taken"
+  },
+  {
+   "ticker": "KXLOWTOKC-26DEC28-B27.5",
+   "city": "Oklahoma City",
+   "range": "27\u00b0 to 28\u00b0",
+   "side": "no",
+   "contracts": 1,
+   "ask": 93.0,
+   "cost": 0.93,
+   "fee": 0.0,
+   "bought_at": "2026-12-28T17:52:50+00:00",
+   "why": "patient offer taken"
+  },
+  {
+   "ticker": "KXLOWTOKC-26DEC28-B27.5",
+   "city": "Oklahoma City",
+   "range": "27\u00b0 to 28\u00b0",
+   "side": "no",
+   "contracts": 1,
+   "ask": 93.0,
+   "cost": 0.93,
+   "fee": 0.0,
+   "bought_at": "2026-12-28T17:52:50+00:00",
+   "why": "patient offer taken"
+  },
+  {
+   "ticker": "KXLOWTOKC-26DEC28-B27.5",
+   "city": "Oklahoma City",
+   "range": "27\u00b0 to 28\u00b0",
+   "side": "no",
+   "contracts": 1,
+   "ask": 93.0,
+   "cost": 0.93,
+   "fee": 0.0,
+   "bought_at": "2026-12-28T17:52:50+00:00",
+   "why": "patient offer taken"
+  },
+  {
+   "ticker": "KXLOWTOKC-26DEC28-B27.5",
+   "city": "Oklahoma City",
+   "range": "27\u00b0 to 28\u00b0",
+   "side": "no",
+   "contracts": 1,
+   "ask": 93.0,
+   "cost": 0.93,
+   "fee": 0.0,
+   "bought_at": "2026-12-28T17:52:50+00:00",
+   "why": "patient offer taken"
+  },
+  {
+   "ticker": "KXLOWTOKC-26DEC28-B27.5",
+   "city": "Oklahoma City",
+   "range": "27\u00b0 to 28\u00b0",
+   "side": "no",
+   "contracts": 1,
+   "ask": 93.0,
+   "cost": 0.93,
+   "fee": 0.0,
+   "bought_at": "2026-12-28T17:52:50+00:00",
+   "why": "patient offer taken"
   }
  ],
  "trades": [
@@ -283,7 +451,7 @@
   "KXLOWTOKC-26DEC28-B27.5": {
    "price": 93.0,
    "hour": 11,
-   "seen": 1798480045.132822
+   "seen": 1798480375.156429
   },
   "KXLOWTNYC-26DEC28-T39": {
    "price": 98.0,
@@ -298,6 +466,6 @@
   "KXLOWTCHI-26DEC28": 59.11,
   "KXLOWTHOU-26DEC28": 0.12,
   "KXLOWTLAX-26DEC28": 32.03,
-  "KXLOWTOKC-26DEC28": 70.87
+  "KXLOWTOKC-26DEC28": 57.85
  }
 }
