@@ -8,6 +8,7 @@ import bot as B
 
 CFG = json.load(open(os.path.join(B.HERE, "config.json")))
 CFG["run"] = ["forecast", "late_day"]
+CFG["stop_after_trades"] = 100
 NBP = """ KNYC    NBM  NBP GUIDANCE    12/25/2026  1900 UTC
     SAT 26| SUN 27| MON 28|
  UTC    12| 00  12| 00  12| 00
@@ -283,6 +284,23 @@ class Trading(unittest.TestCase):
         self.assertEqual((a.s["trades"][0]["pnl"], b.acct["patient_no_low"].balance), (1.2, 1000))
         cold = self.low_day("0.9300", "0.9600", ["both_sides_low"], NBS.replace("47 40 36", "44 40 36"))[2]
         self.assertEqual(cold, {"both_sides_low": {}})       # 44F is within 3F of falling below 42
+
+    def test_stops_after_the_last_day_but_still_settles(self):
+        f = Fake(markets([1, 1, 9, 60, 30, 1]))
+        f.low, f.ms[2]["yes_bid_dollars"], f.morning = "KXLOWTNYC", "0.0500", True
+        for last_day, offers in (("2026-12-26", 1), ("2026-12-25", 0)):
+            b = self.bot(f, ["patient_no_low"])
+            b.cfg["last_day"] = last_day
+            b.step(NINE)
+            self.assertEqual(len(b.acct["patient_no_low"].s["offers"]), offers)
+        b.cfg["cities"] = {"New York": CFG["cities"]["New York"]}
+        self.assertTrue(b.finished(NINE))
+        b.acct["patient_no_low"].buy("New York", f.ms[2], "no", 5, 92, 0, "", NINE)
+        self.assertFalse(b.finished(NINE))
+        f.result = "no"
+        b.step(NINE + timedelta(days=1))
+        self.assertTrue(b.finished(NINE + timedelta(days=1)))
+        self.assertEqual(b.acct["patient_no_low"].balance, 1000.4)
 
     def test_every_strat_runs_on_a_normal_pass(self):
         b = self.bot(Fake(markets([5, 10, 25, 40, 30, 10])), list(B.STRATS) + ["forecast", "late_day"])

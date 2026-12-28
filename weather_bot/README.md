@@ -2,7 +2,7 @@
 
 Paper money only. The bot reads public data and has no Kalshi account, API key or order code.
 It bets on daily high temperature markets, with $1,000 per strat, 10% of its cash per bet, one bet
-per city per day, and a stop at 100 trades. Bets are held until Kalshi settles them.
+per city per day, and a 30-day test: the last betting day is `last_day` in `config.json` (Jan 25, 2027). Bets are held until Kalshi settles them.
 
 | Strat | Rule |
 |---|---|

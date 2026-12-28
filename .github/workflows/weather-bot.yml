@@ -50,8 +50,9 @@ jobs:
         if: always()
         run: python weather_bot/bot.py --report --data-dir weather_results | tee -a "$GITHUB_STEP_SUMMARY"
       # Skipped if the bot crashed or the run was cancelled, so a broken bot can't loop.
+      # Also skipped once the test is over (`last_day` in config.json) and every bet has settled.
       - name: Start the next run
-        if: ${{ !cancelled() && steps.bot.conclusion == 'success' }}
+        if: ${{ !cancelled() && steps.bot.conclusion == 'success' && steps.bot.outputs.finished != 'true' }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh workflow run weather-bot.yml --repo "$GITHUB_REPOSITORY" --ref main

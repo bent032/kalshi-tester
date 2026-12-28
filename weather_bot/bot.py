@@ -498,7 +498,7 @@ class Bot:
                 markets = self.fetch.kalshi("/markets", series_ticker=city["series"],
                                             status="open", limit=200).get("markets", [])
                 rows += self.check_city(name, city, markets, now)
-                if self.patient or "morning_low" in self.acct:
+                if (self.patient or "morning_low" in self.acct) and not self.over(city, now):
                     self.check_low(name, city, now)
             except (ConnectionError, KeyError, ValueError, TypeError) as e:
                 self.errors[name] = f"{type(e).__name__}: {e}"[:200]
@@ -619,9 +619,18 @@ class Bot:
                 self.try_ideas(name, self.view(city, "high", day, midnight, hour, ms, now, chances, fc), now)
         return rows
 
+    def over(self, city, now):
+        """Is the test's last day behind us in this city? No new bets then, but open ones still settle."""
+        return (now + timedelta(hours=city["utc_offset"])).date() > date.fromisoformat(self.cfg["last_day"])
+
+    def finished(self, now=None):
+        return all(self.over(c, now or utcnow()) for c in self.cfg["cities"].values()) and \
+            not any(a.s["open"] for a in self.acct.values())
+
     def can_bet(self, strat, priced):
         a = self.acct.get(strat)
-        return a and a.bets() < self.cfg["stop_after_trades"] and not a.has_event(priced[0][0]["ticker"])
+        day = event_date(priced[0][0]["ticker"])
+        return a and day <= date.fromisoformat(self.cfg["last_day"]) and a.bets() < self.cfg["stop_after_trades"] and not a.has_event(priced[0][0]["ticker"])
 
     def try_forecast(self, name, priced, hour, fc, now):
         s = self.cfg["strategies"]["forecast"]
@@ -679,6 +688,13 @@ class Bot:
             if state != last or wait <= 0 or time.time() - saved > 1800:   # on any bet, else half-hourly
                 save()
                 saved, last = time.time(), state
+            if self.finished():
+                save()
+                say("The test is over and every bet has settled.")
+                if os.environ.get("GITHUB_OUTPUT"):    # tells the workflow not to start another run
+                    with open(os.environ["GITHUB_OUTPUT"], "a") as f:
+                        f.write("finished=true\n")
+                return
             if wait <= 0:
                 return
             time.sleep(wait)
