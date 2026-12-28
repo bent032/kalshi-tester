@@ -15,4 +15,4 @@ Updated 2026-12-28 17:34 UTC
 | day_dip | $997.20 | $-2.80 | 0 | 0 | 1 |
 | day_favorite | $997.20 | $-2.80 | 0 | 0 | 1 |
 
-Bitcoin prices: Coinbase, 350 minutes, latest $48,466.97, read 2026-12-28 16:56 UTC
+Bitcoin prices: Coinbase, 349 minutes, latest $48,551.40, read 2026-12-28 17:34 UTC
