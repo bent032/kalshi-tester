@@ -1,7 +1,8 @@
 {
  "start": 1000.0,
- "cash": 899.88,
- "open": [
+ "cash": 1002.88,
+ "open": [],
+ "trades": [
   {
    "ticker": "KXBTCD-26DEC2721-T49199.99",
    "range": "$49,200 or above",
@@ -11,8 +12,12 @@
    "cost": 99.91,
    "fee": 0.21,
    "bought_at": "2026-12-28T01:35:00+00:00",
-   "minutes_left": 25
+   "minutes_left": 25,
+   "result": "no",
+   "btc_price": "48777.95",
+   "settled_at": "2026-12-28T02:02:00+00:00",
+   "pnl": 2.88,
+   "balance_after": 1002.88
   }
- ],
- "trades": []
+ ]
 }
