@@ -1,6 +1,6 @@
 {
  "start": 1000.0,
- "cash": 961.5,
+ "cash": 865.47,
  "open": [
   {
    "ticker": "KXLOWTCHI-26DEC28-B26.5",
@@ -36,6 +36,18 @@
    "cost": 29.4,
    "fee": 0.0,
    "bought_at": "2026-12-28T15:12:10+00:00",
+   "why": "patient offer taken"
+  },
+  {
+   "ticker": "KXLOWTHOU-26DEC28-B38.5",
+   "city": "Houston",
+   "range": "38\u00b0 to 39\u00b0",
+   "side": "no",
+   "contracts": 99,
+   "ask": 97.0,
+   "cost": 96.03,
+   "fee": 0.0,
+   "bought_at": "2026-12-28T15:43:17+00:00",
    "why": "patient offer taken"
   }
  ],
@@ -165,7 +177,7 @@
   "KXLOWTHOU-26DEC28-B38.5": {
    "price": 97.0,
    "hour": 9,
-   "seen": 1798470104.217754
+   "seen": 1798472497.095397
   },
   "KXLOWTCHI-26DEC28-B26.5": {
    "price": 98.0,
@@ -177,6 +189,7 @@
   "KXLOWTNYC-26DEC27": 0.04,
   "KXLOWTAUS-26DEC27": 90.0,
   "KXLOWTSAN-26DEC27": 59.62,
-  "KXLOWTCHI-26DEC28": 59.11
+  "KXLOWTCHI-26DEC28": 59.11,
+  "KXLOWTHOU-26DEC28": 0.12
  }
 }
