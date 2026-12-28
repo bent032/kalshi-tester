@@ -1,7 +1,44 @@
 {
  "start": 1000.0,
- "cash": 1002.66,
- "open": [],
+ "cash": 961.5,
+ "open": [
+  {
+   "ticker": "KXLOWTCHI-26DEC28-B26.5",
+   "city": "Chicago",
+   "range": "26\u00b0 to 27\u00b0",
+   "side": "no",
+   "contracts": 4,
+   "ask": 98.0,
+   "cost": 3.92,
+   "fee": 0.0,
+   "bought_at": "2026-12-28T15:12:10+00:00",
+   "why": "patient offer taken"
+  },
+  {
+   "ticker": "KXLOWTCHI-26DEC28-B26.5",
+   "city": "Chicago",
+   "range": "26\u00b0 to 27\u00b0",
+   "side": "no",
+   "contracts": 8,
+   "ask": 98.0,
+   "cost": 7.84,
+   "fee": 0.0,
+   "bought_at": "2026-12-28T15:12:10+00:00",
+   "why": "patient offer taken"
+  },
+  {
+   "ticker": "KXLOWTCHI-26DEC28-B26.5",
+   "city": "Chicago",
+   "range": "26\u00b0 to 27\u00b0",
+   "side": "no",
+   "contracts": 30,
+   "ask": 98.0,
+   "cost": 29.4,
+   "fee": 0.0,
+   "bought_at": "2026-12-28T15:12:10+00:00",
+   "why": "patient offer taken"
+  }
+ ],
  "trades": [
   {
    "ticker": "KXLOWTNYC-26DEC27-B32.5",
@@ -133,12 +170,13 @@
   "KXLOWTCHI-26DEC28-B26.5": {
    "price": 98.0,
    "hour": 9,
-   "seen": 1798470416.828827
+   "seen": 1798470727.512103
   }
  },
  "budget": {
   "KXLOWTNYC-26DEC27": 0.04,
   "KXLOWTAUS-26DEC27": 90.0,
-  "KXLOWTSAN-26DEC27": 59.62
+  "KXLOWTSAN-26DEC27": 59.62,
+  "KXLOWTCHI-26DEC28": 59.11
  }
 }
