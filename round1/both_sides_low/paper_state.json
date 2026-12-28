@@ -1,6 +1,6 @@
 {
  "start": 1000.0,
- "cash": 835.28,
+ "cash": 756.06,
  "open": [
   {
    "ticker": "KXLOWTCHI-26DEC28-B28.5",
@@ -132,6 +132,102 @@
    "cost": 82.45,
    "fee": 0.0,
    "bought_at": "2026-12-28T15:43:17+00:00",
+   "why": "patient offer taken"
+  },
+  {
+   "ticker": "KXLOWTLAX-26DEC28-B49.5",
+   "city": "Los Angeles",
+   "range": "49\u00b0 to 50\u00b0",
+   "side": "yes",
+   "contracts": 21,
+   "ask": 95.0,
+   "cost": 19.95,
+   "fee": 0.0,
+   "bought_at": "2026-12-28T17:06:08+00:00",
+   "why": "patient offer taken"
+  },
+  {
+   "ticker": "KXLOWTLAX-26DEC28-B47.5",
+   "city": "Los Angeles",
+   "range": "47\u00b0 to 48\u00b0",
+   "side": "no",
+   "contracts": 11,
+   "ask": 94.0,
+   "cost": 10.34,
+   "fee": 0.0,
+   "bought_at": "2026-12-28T17:06:08+00:00",
+   "why": "patient offer taken"
+  },
+  {
+   "ticker": "KXLOWTLAX-26DEC28-B47.5",
+   "city": "Los Angeles",
+   "range": "47\u00b0 to 48\u00b0",
+   "side": "no",
+   "contracts": 5,
+   "ask": 94.0,
+   "cost": 4.7,
+   "fee": 0.0,
+   "bought_at": "2026-12-28T17:06:08+00:00",
+   "why": "patient offer taken"
+  },
+  {
+   "ticker": "KXLOWTLAX-26DEC28-B47.5",
+   "city": "Los Angeles",
+   "range": "47\u00b0 to 48\u00b0",
+   "side": "no",
+   "contracts": 2,
+   "ask": 94.0,
+   "cost": 1.88,
+   "fee": 0.0,
+   "bought_at": "2026-12-28T17:06:08+00:00",
+   "why": "patient offer taken"
+  },
+  {
+   "ticker": "KXLOWTLAX-26DEC28-B47.5",
+   "city": "Los Angeles",
+   "range": "47\u00b0 to 48\u00b0",
+   "side": "no",
+   "contracts": 2,
+   "ask": 94.0,
+   "cost": 1.88,
+   "fee": 0.0,
+   "bought_at": "2026-12-28T17:06:08+00:00",
+   "why": "patient offer taken"
+  },
+  {
+   "ticker": "KXLOWTLAX-26DEC28-B47.5",
+   "city": "Los Angeles",
+   "range": "47\u00b0 to 48\u00b0",
+   "side": "no",
+   "contracts": 22,
+   "ask": 94.0,
+   "cost": 20.68,
+   "fee": 0.0,
+   "bought_at": "2026-12-28T17:06:08+00:00",
+   "why": "patient offer taken"
+  },
+  {
+   "ticker": "KXLOWTLAX-26DEC28-B47.5",
+   "city": "Los Angeles",
+   "range": "47\u00b0 to 48\u00b0",
+   "side": "no",
+   "contracts": 16,
+   "ask": 94.0,
+   "cost": 15.04,
+   "fee": 0.0,
+   "bought_at": "2026-12-28T17:06:08+00:00",
+   "why": "patient offer taken"
+  },
+  {
+   "ticker": "KXLOWTMIN-26DEC28-B25.5",
+   "city": "Minneapolis",
+   "range": "25\u00b0 to 26\u00b0",
+   "side": "no",
+   "contracts": 5,
+   "ask": 95.0,
+   "cost": 4.75,
+   "fee": 0.0,
+   "bought_at": "2026-12-28T17:06:08+00:00",
    "why": "patient offer taken"
   }
  ],
@@ -462,30 +558,35 @@
  ],
  "waiting": [],
  "offers": {
+  "KXLOWTLAX-26DEC28-B49.5 yes": {
+   "price": 95.0,
+   "hour": 9,
+   "seen": 1798477280.545348
+  },
+  "KXLOWTLAX-26DEC28-B47.5": {
+   "price": 94.0,
+   "hour": 9,
+   "seen": 1798477280.530566
+  },
   "KXLOWTHOU-26DEC28-B40.5 yes": {
-   "price": 98.0,
-   "hour": 10,
-   "seen": 1798474247.11012
+   "price": 97.0,
+   "hour": 11,
+   "seen": 1798477251.8179
   },
   "KXLOWTHOU-26DEC28-B38.5": {
-   "price": 97.0,
-   "hour": 10,
-   "seen": 1798475766.498149
+   "price": 96.0,
+   "hour": 11,
+   "seen": 1798477251.8179
   },
   "KXLOWTMIN-26DEC28-T26 yes": {
    "price": 96.0,
-   "hour": 10,
-   "seen": 1798473845.431828
+   "hour": 11,
+   "seen": 1798477251.8179
   },
   "KXLOWTMIN-26DEC28-B25.5": {
    "price": 95.0,
-   "hour": 10,
-   "seen": 1798473845.431828
-  },
-  "KXLOWTOKC-26DEC28-B29.5 yes": {
-   "price": 92.0,
-   "hour": 10,
-   "seen": 1798476013.727127
+   "hour": 11,
+   "seen": 1798477303.599903
   }
  },
  "budget": {
@@ -496,7 +597,8 @@
   "KXLOWTAUS-26DEC27": 86.67,
   "KXLOWTSAN-26DEC27": 53.25,
   "KXLOWTCHI-26DEC28": 23.17,
-  "KXLOWTMIN-26DEC28": 91.92,
-  "KXLOWTHOU-26DEC28": 0.5
+  "KXLOWTMIN-26DEC28": 87.17,
+  "KXLOWTHOU-26DEC28": 0.5,
+  "KXLOWTLAX-26DEC28": 9.06
  }
 }

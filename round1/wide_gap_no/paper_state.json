@@ -67,8 +67,13 @@
  "offers": {
   "KXLOWTHOU-26DEC28-B38.5": {
    "price": 96.0,
-   "hour": 10,
-   "seen": 1798475766.498149
+   "hour": 11,
+   "seen": 1798477251.8179
+  },
+  "KXLOWTLAX-26DEC28-B47.5": {
+   "price": 93.0,
+   "hour": 9,
+   "seen": 1798477568.093994
   }
  },
  "budget": {

@@ -1,6 +1,6 @@
 {
  "start": 1000.0,
- "cash": 865.47,
+ "cash": 810.95,
  "open": [
   {
    "ticker": "KXLOWTCHI-26DEC28-B26.5",
@@ -48,6 +48,78 @@
    "cost": 96.03,
    "fee": 0.0,
    "bought_at": "2026-12-28T15:43:17+00:00",
+   "why": "patient offer taken"
+  },
+  {
+   "ticker": "KXLOWTLAX-26DEC28-B47.5",
+   "city": "Los Angeles",
+   "range": "47\u00b0 to 48\u00b0",
+   "side": "no",
+   "contracts": 11,
+   "ask": 94.0,
+   "cost": 10.34,
+   "fee": 0.0,
+   "bought_at": "2026-12-28T17:06:08+00:00",
+   "why": "patient offer taken"
+  },
+  {
+   "ticker": "KXLOWTLAX-26DEC28-B47.5",
+   "city": "Los Angeles",
+   "range": "47\u00b0 to 48\u00b0",
+   "side": "no",
+   "contracts": 5,
+   "ask": 94.0,
+   "cost": 4.7,
+   "fee": 0.0,
+   "bought_at": "2026-12-28T17:06:08+00:00",
+   "why": "patient offer taken"
+  },
+  {
+   "ticker": "KXLOWTLAX-26DEC28-B47.5",
+   "city": "Los Angeles",
+   "range": "47\u00b0 to 48\u00b0",
+   "side": "no",
+   "contracts": 2,
+   "ask": 94.0,
+   "cost": 1.88,
+   "fee": 0.0,
+   "bought_at": "2026-12-28T17:06:08+00:00",
+   "why": "patient offer taken"
+  },
+  {
+   "ticker": "KXLOWTLAX-26DEC28-B47.5",
+   "city": "Los Angeles",
+   "range": "47\u00b0 to 48\u00b0",
+   "side": "no",
+   "contracts": 2,
+   "ask": 94.0,
+   "cost": 1.88,
+   "fee": 0.0,
+   "bought_at": "2026-12-28T17:06:08+00:00",
+   "why": "patient offer taken"
+  },
+  {
+   "ticker": "KXLOWTLAX-26DEC28-B47.5",
+   "city": "Los Angeles",
+   "range": "47\u00b0 to 48\u00b0",
+   "side": "no",
+   "contracts": 22,
+   "ask": 94.0,
+   "cost": 20.68,
+   "fee": 0.0,
+   "bought_at": "2026-12-28T17:06:08+00:00",
+   "why": "patient offer taken"
+  },
+  {
+   "ticker": "KXLOWTLAX-26DEC28-B47.5",
+   "city": "Los Angeles",
+   "range": "47\u00b0 to 48\u00b0",
+   "side": "no",
+   "contracts": 16,
+   "ask": 94.0,
+   "cost": 15.04,
+   "fee": 0.0,
+   "bought_at": "2026-12-28T17:06:08+00:00",
    "why": "patient offer taken"
   }
  ],
@@ -174,10 +246,15 @@
  ],
  "waiting": [],
  "offers": {
+  "KXLOWTLAX-26DEC28-B47.5": {
+   "price": 94.0,
+   "hour": 9,
+   "seen": 1798477280.530566
+  },
   "KXLOWTHOU-26DEC28-B38.5": {
-   "price": 97.0,
-   "hour": 10,
-   "seen": 1798475766.498149
+   "price": 96.0,
+   "hour": 11,
+   "seen": 1798477251.8179
   }
  },
  "budget": {
@@ -185,6 +262,7 @@
   "KXLOWTAUS-26DEC27": 90.0,
   "KXLOWTSAN-26DEC27": 59.62,
   "KXLOWTCHI-26DEC28": 59.11,
-  "KXLOWTHOU-26DEC28": 0.12
+  "KXLOWTHOU-26DEC28": 0.12,
+  "KXLOWTLAX-26DEC28": 32.03
  }
 }
