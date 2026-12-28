@@ -1,0 +1,6 @@
+ticker,city,range,side,contracts,ask,cost,fee,bought_at,why,result,official_high,settled_at,pnl,balance_after
+KXLOWTNYC-26DEC27-B32.5,New York,32° to 33°,no,31,98.0,30.38,0.0,2026-12-27T15:47:42+00:00,patient offer taken,no,35.00,2026-12-28T13:08:45+00:00,0.62,1000.62
+KXLOWTNYC-26DEC27-B32.5,New York,32° to 33°,no,1,98.0,0.98,0.0,2026-12-27T16:49:59+00:00,patient offer taken,no,35.00,2026-12-28T13:08:45+00:00,0.02,1000.64
+KXLOWTNYC-26DEC27-B32.5,New York,32° to 33°,no,36,98.0,35.28,0.0,2026-12-27T16:49:59+00:00,patient offer taken,no,35.00,2026-12-28T13:08:45+00:00,0.72,1001.36
+KXLOWTNYC-26DEC27-B32.5,New York,32° to 33°,no,6,98.0,5.88,0.0,2026-12-27T16:49:59+00:00,patient offer taken,no,35.00,2026-12-28T13:08:45+00:00,0.12,1001.48
+KXLOWTNYC-26DEC27-B32.5,New York,32° to 33°,no,28,98.0,27.44,0.0,2026-12-27T16:49:59+00:00,patient offer taken,no,35.00,2026-12-28T13:08:45+00:00,0.56,1002.04
