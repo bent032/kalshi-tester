@@ -1,5 +1,6 @@
 {
-  "round": "round1",
+  "round": "round2",
+  "last_bet_before": "2027-01-27T01:00:00+00:00",
   "run": [
     "day_favorite_patient",
     "day_dip",
@@ -15,7 +16,7 @@
   "starting_paper_balance": 1000.0,
   "stake_fraction": 0.1,
   "min_fill_fraction": 0.5,
-  "stop_after_trades": 100,
+  "stop_after_trades": null,
   "taker_fee_rate": 0.07,
   "max_slip_cents": 1,
 

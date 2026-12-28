@@ -125,6 +125,24 @@ class Buying(unittest.TestCase):
         self.assertEqual(b.acct["day_favorite"].bets(), 0)
 
 
+class ThirtyDays(unittest.TestCase):
+    def test_no_trade_limit_and_no_bets_after_the_end(self):
+        self.assertIsNone(CFG["stop_after_trades"])
+        api = FakeKalshi([market(1, 83, 85)])
+        b = make(["day_favorite"], api)
+        now = CLOSE - timedelta(minutes=200)
+        b.cfg["last_bet_before"] = now.isoformat()
+        b.step(now)
+        self.assertEqual(b.acct["day_favorite"].bets(), 0)
+        self.assertTrue(b.finished(now))
+        b.step(now - timedelta(minutes=1))
+        self.assertEqual(b.acct["day_favorite"].bets(), 1)
+        self.assertFalse(b.finished(CLOSE))                       # still has to settle
+        api.results[api.markets[0]["ticker"]] = "yes"
+        b.step(CLOSE + timedelta(minutes=2))
+        self.assertTrue(b.finished(CLOSE + timedelta(minutes=2)))
+
+
 class HotBitcoin(unittest.TestCase):
     calm = [50000 + 10 * (i % 2) for i in range(300)]
     hot = calm[:-15] + [50000 + 100 * (i % 2) for i in range(15)]

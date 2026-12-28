@@ -54,4 +54,9 @@ jobs:
         if: ${{ !cancelled() && steps.bot.conclusion == 'success' }}
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh workflow run btc-bot.yml --repo "$GITHUB_REPOSITORY" --ref main
+        run: |
+          if [ "$(python btc_bot/bot.py --finished --data-dir btc_results)" = yes ]; then
+            echo "The 30-day test is over."
+          else
+            gh workflow run btc-bot.yml --repo "$GITHUB_REPOSITORY" --ref main
+          fi

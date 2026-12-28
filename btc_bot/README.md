@@ -3,7 +3,10 @@
 Paper money only. The bot reads public data and has no Kalshi account, API key or order code.
 It bets on "Bitcoin above $X at this time" (Kalshi series `KXBTCD`). The 5pm New York market is the daily
 one; every other hour is an hourly one. Each strat has its own $1,000. The daily strats bet 20% of their cash and the hourly ones 10%. Each makes at most
-one bet per market time, holds until Kalshi settles, and stops at 100 trades.
+one bet per market time, and holds until Kalshi settles.
+
+**30-day test:** round 2 started from $1,000 on Dec 27, 2026, with no trade limit. The last bets are placed before
+8pm New York time on Jan 26, 2027 (`last_bet_before`). Round 1 (Dec 27, 100-trade limit) is kept in `round1/`.
 
 | Strat | Market | Rule |
 |---|---|---|

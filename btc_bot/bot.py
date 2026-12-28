@@ -296,6 +296,8 @@ class Bot:
     def step(self, now=None):
         now = now or utcnow()
         self.settle(now)
+        if self.test_over(now):
+            return
         for kind, close in next_closes(now).items():
             left = int((close - now).total_seconds() / 60 + 0.5)
             event = event_ticker(close)
@@ -319,7 +321,15 @@ class Bot:
         """Is this strat still looking for a bet here? One minute early so that recent volume is known."""
         s, a = self.cfg["strategies"][name], self.acct[name]
         return (s["market"] == kind and s["last_minute"] - 1 <= left <= s["first_minute"] + 1
-                and not a.has_event(event) and a.bets() < self.cfg["stop_after_trades"])
+                and not a.has_event(event)
+                and (self.cfg["stop_after_trades"] is None or a.bets() < self.cfg["stop_after_trades"]))
+
+    def test_over(self, now):
+        """Past the test's last day? Open bets are still settled after that."""
+        return bool(self.cfg.get("last_bet_before")) and now >= datetime.fromisoformat(self.cfg["last_bet_before"])
+
+    def finished(self, now=None):
+        return self.test_over(now or utcnow()) and not any(a.s["open"] for a in self.acct.values())
 
     def traded_last_minute(self, markets, now):
         stamp, out = now.timestamp(), {}
@@ -442,7 +452,7 @@ class Bot:
         while True:
             self.step()
             state = [(a.bets(), a.s["cash"]) for a in self.acct.values()]
-            over = time.time() + 60 > end
+            over = time.time() + 60 > end or self.finished()
             if state != last or over or time.time() - saved > 1800:
                 save()
                 saved, last = time.time(), state
@@ -479,11 +489,15 @@ def main():
     ap.add_argument("--minutes", type=float, default=330)
     ap.add_argument("--once", action="store_true")
     ap.add_argument("--report", action="store_true")
+    ap.add_argument("--finished", action="store_true", help="print yes once the test is over, else no")
     ap.add_argument("--git-save", action="store_true")
     ap.add_argument("--data-dir", default=os.path.join(HERE, "data"))
     a = ap.parse_args()
     with open(os.path.join(HERE, "config.json")) as f:
         bot = Bot(json.load(f), a.data_dir)
+    if a.finished:
+        print("yes" if bot.finished() else "no")
+        return
     if not a.report:
         bot.run(0 if a.once else a.minutes, (lambda: git_save(a.data_dir, bot)) if a.git_save else (lambda: None))
     print(bot.report())
