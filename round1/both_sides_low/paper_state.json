@@ -1,6 +1,6 @@
 {
  "start": 1000.0,
- "cash": 756.06,
+ "cash": 745.83,
  "open": [
   {
    "ticker": "KXLOWTCHI-26DEC28-B28.5",
@@ -228,6 +228,30 @@
    "cost": 4.75,
    "fee": 0.0,
    "bought_at": "2026-12-28T17:06:08+00:00",
+   "why": "patient offer taken"
+  },
+  {
+   "ticker": "KXLOWTOKC-26DEC28-B27.5",
+   "city": "Oklahoma City",
+   "range": "27\u00b0 to 28\u00b0",
+   "side": "no",
+   "contracts": 10,
+   "ask": 93.0,
+   "cost": 9.3,
+   "fee": 0.0,
+   "bought_at": "2026-12-28T17:47:39+00:00",
+   "why": "patient offer taken"
+  },
+  {
+   "ticker": "KXLOWTOKC-26DEC28-B27.5",
+   "city": "Oklahoma City",
+   "range": "27\u00b0 to 28\u00b0",
+   "side": "no",
+   "contracts": 1,
+   "ask": 93.0,
+   "cost": 0.93,
+   "fee": 0.0,
+   "bought_at": "2026-12-28T17:47:39+00:00",
    "why": "patient offer taken"
   }
  ],
@@ -591,7 +615,12 @@
   "KXLOWTOKC-26DEC28-B27.5": {
    "price": 93.0,
    "hour": 11,
-   "seen": 1798479554.965578
+   "seen": 1798480045.132822
+  },
+  "KXLOWTNYC-26DEC28-T39": {
+   "price": 98.0,
+   "hour": 12,
+   "seen": 1798480059.824997
   }
  },
  "budget": {
@@ -604,6 +633,7 @@
   "KXLOWTCHI-26DEC28": 23.17,
   "KXLOWTMIN-26DEC28": 87.17,
   "KXLOWTHOU-26DEC28": 0.5,
-  "KXLOWTLAX-26DEC28": 9.06
+  "KXLOWTLAX-26DEC28": 9.06,
+  "KXLOWTOKC-26DEC28": 65.38
  }
 }
