@@ -1,19 +1,7 @@
 {
  "start": 1000.0,
  "cash": 1007.02,
- "open": [
-  {
-   "ticker": "KXBTCD-26DEC2811-T48499.99",
-   "range": "$48,500 or above",
-   "side": "yes",
-   "contracts": 121,
-   "price": 92.0,
-   "cost": 111.32,
-   "fee": 0.63,
-   "bought_at": "2026-12-28T15:35:00+00:00",
-   "minutes_left": 25
-  }
- ],
+ "open": [],
  "trades": [
   {
    "ticker": "KXBTCD-26DEC2721-T49099.99",
@@ -158,6 +146,22 @@
    "settled_at": "2026-12-28T15:03:00+00:00",
    "pnl": 6.61,
    "balance_after": 1118.97
+  },
+  {
+   "ticker": "KXBTCD-26DEC2811-T48499.99",
+   "range": "$48,500 or above",
+   "side": "yes",
+   "contracts": 121,
+   "price": 92.0,
+   "cost": 111.32,
+   "fee": 0.63,
+   "bought_at": "2026-12-28T15:35:00+00:00",
+   "minutes_left": 25,
+   "result": "no",
+   "btc_price": "48497.00",
+   "settled_at": "2026-12-28T16:02:00+00:00",
+   "pnl": -111.95,
+   "balance_after": 1007.02
   }
  ]
 }
