@@ -1,103 +1,7 @@
 {
  "start": 1000.0,
- "cash": 908.17,
+ "cash": 841.34,
  "open": [
-  {
-   "ticker": "KXLOWTLAX-26DEC28-B49.5",
-   "city": "Los Angeles",
-   "range": "49\u00b0 to 50\u00b0",
-   "side": "yes",
-   "contracts": 21,
-   "ask": 95.0,
-   "cost": 19.95,
-   "fee": 0.0,
-   "bought_at": "2026-12-28T17:06:08+00:00",
-   "why": "patient offer taken"
-  },
-  {
-   "ticker": "KXLOWTLAX-26DEC28-B47.5",
-   "city": "Los Angeles",
-   "range": "47\u00b0 to 48\u00b0",
-   "side": "no",
-   "contracts": 11,
-   "ask": 94.0,
-   "cost": 10.34,
-   "fee": 0.0,
-   "bought_at": "2026-12-28T17:06:08+00:00",
-   "why": "patient offer taken"
-  },
-  {
-   "ticker": "KXLOWTLAX-26DEC28-B47.5",
-   "city": "Los Angeles",
-   "range": "47\u00b0 to 48\u00b0",
-   "side": "no",
-   "contracts": 5,
-   "ask": 94.0,
-   "cost": 4.7,
-   "fee": 0.0,
-   "bought_at": "2026-12-28T17:06:08+00:00",
-   "why": "patient offer taken"
-  },
-  {
-   "ticker": "KXLOWTLAX-26DEC28-B47.5",
-   "city": "Los Angeles",
-   "range": "47\u00b0 to 48\u00b0",
-   "side": "no",
-   "contracts": 2,
-   "ask": 94.0,
-   "cost": 1.88,
-   "fee": 0.0,
-   "bought_at": "2026-12-28T17:06:08+00:00",
-   "why": "patient offer taken"
-  },
-  {
-   "ticker": "KXLOWTLAX-26DEC28-B47.5",
-   "city": "Los Angeles",
-   "range": "47\u00b0 to 48\u00b0",
-   "side": "no",
-   "contracts": 2,
-   "ask": 94.0,
-   "cost": 1.88,
-   "fee": 0.0,
-   "bought_at": "2026-12-28T17:06:08+00:00",
-   "why": "patient offer taken"
-  },
-  {
-   "ticker": "KXLOWTLAX-26DEC28-B47.5",
-   "city": "Los Angeles",
-   "range": "47\u00b0 to 48\u00b0",
-   "side": "no",
-   "contracts": 22,
-   "ask": 94.0,
-   "cost": 20.68,
-   "fee": 0.0,
-   "bought_at": "2026-12-28T17:06:08+00:00",
-   "why": "patient offer taken"
-  },
-  {
-   "ticker": "KXLOWTLAX-26DEC28-B47.5",
-   "city": "Los Angeles",
-   "range": "47\u00b0 to 48\u00b0",
-   "side": "no",
-   "contracts": 16,
-   "ask": 94.0,
-   "cost": 15.04,
-   "fee": 0.0,
-   "bought_at": "2026-12-28T17:06:08+00:00",
-   "why": "patient offer taken"
-  },
-  {
-   "ticker": "KXLOWTLAX-26DEC28-B47.5",
-   "city": "Los Angeles",
-   "range": "47\u00b0 to 48\u00b0",
-   "side": "no",
-   "contracts": 9,
-   "ask": 98.0,
-   "cost": 8.82,
-   "fee": 0.0,
-   "bought_at": "2026-12-28T19:31:59+00:00",
-   "why": "patient offer taken"
-  },
   {
    "ticker": "KXLOWTATL-26DEC29-B29.5",
    "city": "Atlanta",
@@ -168,6 +72,174 @@
    "cost": 8.37,
    "fee": 0.0,
    "bought_at": "2026-12-29T14:34:52+00:00",
+   "why": "patient offer taken"
+  },
+  {
+   "ticker": "KXLOWTHOU-26DEC29-T40",
+   "city": "Houston",
+   "range": "41\u00b0 or above",
+   "side": "yes",
+   "contracts": 10,
+   "ask": 96.0,
+   "cost": 9.6,
+   "fee": 0.0,
+   "bought_at": "2026-12-29T15:05:17+00:00",
+   "why": "patient offer taken"
+  },
+  {
+   "ticker": "KXLOWTHOU-26DEC29-T40",
+   "city": "Houston",
+   "range": "41\u00b0 or above",
+   "side": "yes",
+   "contracts": 10,
+   "ask": 96.0,
+   "cost": 9.6,
+   "fee": 0.0,
+   "bought_at": "2026-12-29T15:05:17+00:00",
+   "why": "patient offer taken"
+  },
+  {
+   "ticker": "KXLOWTHOU-26DEC29-T40",
+   "city": "Houston",
+   "range": "41\u00b0 or above",
+   "side": "yes",
+   "contracts": 3,
+   "ask": 96.0,
+   "cost": 2.88,
+   "fee": 0.0,
+   "bought_at": "2026-12-29T15:05:17+00:00",
+   "why": "patient offer taken"
+  },
+  {
+   "ticker": "KXLOWTHOU-26DEC29-T40",
+   "city": "Houston",
+   "range": "41\u00b0 or above",
+   "side": "yes",
+   "contracts": 7,
+   "ask": 96.0,
+   "cost": 6.72,
+   "fee": 0.0,
+   "bought_at": "2026-12-29T15:05:17+00:00",
+   "why": "patient offer taken"
+  },
+  {
+   "ticker": "KXLOWTHOU-26DEC29-T40",
+   "city": "Houston",
+   "range": "41\u00b0 or above",
+   "side": "yes",
+   "contracts": 22,
+   "ask": 96.0,
+   "cost": 21.12,
+   "fee": 0.0,
+   "bought_at": "2026-12-29T15:05:17+00:00",
+   "why": "patient offer taken"
+  },
+  {
+   "ticker": "KXLOWTHOU-26DEC29-T40",
+   "city": "Houston",
+   "range": "41\u00b0 or above",
+   "side": "yes",
+   "contracts": 20,
+   "ask": 96.0,
+   "cost": 19.2,
+   "fee": 0.0,
+   "bought_at": "2026-12-29T15:05:17+00:00",
+   "why": "patient offer taken"
+  },
+  {
+   "ticker": "KXLOWTHOU-26DEC29-T40",
+   "city": "Houston",
+   "range": "41\u00b0 or above",
+   "side": "yes",
+   "contracts": 10,
+   "ask": 96.0,
+   "cost": 9.6,
+   "fee": 0.0,
+   "bought_at": "2026-12-29T15:05:17+00:00",
+   "why": "patient offer taken"
+  },
+  {
+   "ticker": "KXLOWTHOU-26DEC29-T40",
+   "city": "Houston",
+   "range": "41\u00b0 or above",
+   "side": "yes",
+   "contracts": 10,
+   "ask": 96.0,
+   "cost": 9.6,
+   "fee": 0.0,
+   "bought_at": "2026-12-29T15:05:17+00:00",
+   "why": "patient offer taken"
+  },
+  {
+   "ticker": "KXLOWTHOU-26DEC29-T40",
+   "city": "Houston",
+   "range": "41\u00b0 or above",
+   "side": "yes",
+   "contracts": 1,
+   "ask": 96.0,
+   "cost": 0.96,
+   "fee": 0.0,
+   "bought_at": "2026-12-29T15:05:17+00:00",
+   "why": "patient offer taken"
+  },
+  {
+   "ticker": "KXLOWTHOU-26DEC29-B39.5",
+   "city": "Houston",
+   "range": "39\u00b0 to 40\u00b0",
+   "side": "no",
+   "contracts": 9,
+   "ask": 95.0,
+   "cost": 8.55,
+   "fee": 0.0,
+   "bought_at": "2026-12-29T15:05:17+00:00",
+   "why": "patient offer taken"
+  },
+  {
+   "ticker": "KXLOWTATL-26DEC29-B29.5",
+   "city": "Atlanta",
+   "range": "29\u00b0 to 30\u00b0",
+   "side": "no",
+   "contracts": 40,
+   "ask": 95.0,
+   "cost": 38.0,
+   "fee": 0.0,
+   "bought_at": "2026-12-29T15:05:17+00:00",
+   "why": "patient offer taken"
+  },
+  {
+   "ticker": "KXLOWTATL-26DEC29-B29.5",
+   "city": "Atlanta",
+   "range": "29\u00b0 to 30\u00b0",
+   "side": "no",
+   "contracts": 2,
+   "ask": 95.0,
+   "cost": 1.9,
+   "fee": 0.0,
+   "bought_at": "2026-12-29T15:05:17+00:00",
+   "why": "patient offer taken"
+  },
+  {
+   "ticker": "KXLOWTATL-26DEC29-B29.5",
+   "city": "Atlanta",
+   "range": "29\u00b0 to 30\u00b0",
+   "side": "no",
+   "contracts": 15,
+   "ask": 95.0,
+   "cost": 14.25,
+   "fee": 0.0,
+   "bought_at": "2026-12-29T15:05:17+00:00",
+   "why": "patient offer taken"
+  },
+  {
+   "ticker": "KXLOWTATL-26DEC29-B29.5",
+   "city": "Atlanta",
+   "range": "29\u00b0 to 30\u00b0",
+   "side": "no",
+   "contracts": 3,
+   "ask": 95.0,
+   "cost": 2.85,
+   "fee": 0.0,
+   "bought_at": "2026-12-29T15:05:17+00:00",
    "why": "patient offer taken"
   }
  ],
@@ -1327,24 +1399,175 @@
    "settled_at": "2026-12-29T13:08:23+00:00",
    "pnl": 0.04,
    "balance_after": 1015.64
+  },
+  {
+   "ticker": "KXLOWTLAX-26DEC28-B49.5",
+   "city": "Los Angeles",
+   "range": "49\u00b0 to 50\u00b0",
+   "side": "yes",
+   "contracts": 21,
+   "ask": 95.0,
+   "cost": 19.95,
+   "fee": 0.0,
+   "bought_at": "2026-12-28T17:06:08+00:00",
+   "why": "patient offer taken",
+   "result": "yes",
+   "official_high": "50.00",
+   "settled_at": "2026-12-29T15:05:17+00:00",
+   "pnl": 1.05,
+   "balance_after": 1016.69
+  },
+  {
+   "ticker": "KXLOWTLAX-26DEC28-B47.5",
+   "city": "Los Angeles",
+   "range": "47\u00b0 to 48\u00b0",
+   "side": "no",
+   "contracts": 11,
+   "ask": 94.0,
+   "cost": 10.34,
+   "fee": 0.0,
+   "bought_at": "2026-12-28T17:06:08+00:00",
+   "why": "patient offer taken",
+   "result": "no",
+   "official_high": "50.00",
+   "settled_at": "2026-12-29T15:05:17+00:00",
+   "pnl": 0.66,
+   "balance_after": 1017.35
+  },
+  {
+   "ticker": "KXLOWTLAX-26DEC28-B47.5",
+   "city": "Los Angeles",
+   "range": "47\u00b0 to 48\u00b0",
+   "side": "no",
+   "contracts": 5,
+   "ask": 94.0,
+   "cost": 4.7,
+   "fee": 0.0,
+   "bought_at": "2026-12-28T17:06:08+00:00",
+   "why": "patient offer taken",
+   "result": "no",
+   "official_high": "50.00",
+   "settled_at": "2026-12-29T15:05:17+00:00",
+   "pnl": 0.3,
+   "balance_after": 1017.65
+  },
+  {
+   "ticker": "KXLOWTLAX-26DEC28-B47.5",
+   "city": "Los Angeles",
+   "range": "47\u00b0 to 48\u00b0",
+   "side": "no",
+   "contracts": 2,
+   "ask": 94.0,
+   "cost": 1.88,
+   "fee": 0.0,
+   "bought_at": "2026-12-28T17:06:08+00:00",
+   "why": "patient offer taken",
+   "result": "no",
+   "official_high": "50.00",
+   "settled_at": "2026-12-29T15:05:17+00:00",
+   "pnl": 0.12,
+   "balance_after": 1017.77
+  },
+  {
+   "ticker": "KXLOWTLAX-26DEC28-B47.5",
+   "city": "Los Angeles",
+   "range": "47\u00b0 to 48\u00b0",
+   "side": "no",
+   "contracts": 2,
+   "ask": 94.0,
+   "cost": 1.88,
+   "fee": 0.0,
+   "bought_at": "2026-12-28T17:06:08+00:00",
+   "why": "patient offer taken",
+   "result": "no",
+   "official_high": "50.00",
+   "settled_at": "2026-12-29T15:05:17+00:00",
+   "pnl": 0.12,
+   "balance_after": 1017.89
+  },
+  {
+   "ticker": "KXLOWTLAX-26DEC28-B47.5",
+   "city": "Los Angeles",
+   "range": "47\u00b0 to 48\u00b0",
+   "side": "no",
+   "contracts": 22,
+   "ask": 94.0,
+   "cost": 20.68,
+   "fee": 0.0,
+   "bought_at": "2026-12-28T17:06:08+00:00",
+   "why": "patient offer taken",
+   "result": "no",
+   "official_high": "50.00",
+   "settled_at": "2026-12-29T15:05:17+00:00",
+   "pnl": 1.32,
+   "balance_after": 1019.21
+  },
+  {
+   "ticker": "KXLOWTLAX-26DEC28-B47.5",
+   "city": "Los Angeles",
+   "range": "47\u00b0 to 48\u00b0",
+   "side": "no",
+   "contracts": 16,
+   "ask": 94.0,
+   "cost": 15.04,
+   "fee": 0.0,
+   "bought_at": "2026-12-28T17:06:08+00:00",
+   "why": "patient offer taken",
+   "result": "no",
+   "official_high": "50.00",
+   "settled_at": "2026-12-29T15:05:17+00:00",
+   "pnl": 0.96,
+   "balance_after": 1020.17
+  },
+  {
+   "ticker": "KXLOWTLAX-26DEC28-B47.5",
+   "city": "Los Angeles",
+   "range": "47\u00b0 to 48\u00b0",
+   "side": "no",
+   "contracts": 9,
+   "ask": 98.0,
+   "cost": 8.82,
+   "fee": 0.0,
+   "bought_at": "2026-12-28T19:31:59+00:00",
+   "why": "patient offer taken",
+   "result": "no",
+   "official_high": "50.00",
+   "settled_at": "2026-12-29T15:05:17+00:00",
+   "pnl": 0.18,
+   "balance_after": 1020.35
   }
  ],
  "waiting": [],
  "offers": {
-  "KXLOWTDC-26DEC29-B35.5": {
-   "price": 98.0,
+  "KXLOWTHOU-26DEC29-T40 yes": {
+   "price": 96.0,
    "hour": 9,
-   "seen": 1798553069.281005
+   "seen": 1798556509.061465
+  },
+  "KXLOWTHOU-26DEC29-B39.5": {
+   "price": 95.0,
+   "hour": 9,
+   "seen": 1798556447.081204
+  },
+  "KXLOWTMIN-26DEC29-T25 yes": {
+   "price": 97.0,
+   "hour": 9,
+   "seen": 1798556413.89872
   },
   "KXLOWTATL-26DEC29-B29.5": {
-   "price": 93.0,
-   "hour": 9,
-   "seen": 1798554716.341973
+   "price": 95.0,
+   "hour": 10,
+   "seen": 1798556715.109404
+  },
+  "KXLOWTDC-26DEC29-B35.5": {
+   "price": 98.0,
+   "hour": 10,
+   "seen": 1798556717.960727
   },
   "KXLOWTATL-26DEC29-B31.5 yes": {
-   "price": 93.0,
-   "hour": 9,
-   "seen": 1798554736.24159
+   "price": 96.0,
+   "hour": 10,
+   "seen": 1798556717.960727
   }
  },
  "budget": {
@@ -1360,6 +1583,7 @@
   "KXLOWTLAX-26DEC28": 0.24,
   "KXLOWTOKC-26DEC28": 13.1,
   "KXLOWTNYC-26DEC28": 40.58,
-  "KXLOWTATL-26DEC29": 69.06
+  "KXLOWTATL-26DEC29": 12.06,
+  "KXLOWTHOU-26DEC29": 1.79
  }
 }

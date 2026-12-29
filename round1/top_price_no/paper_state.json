@@ -1,32 +1,7 @@
 {
  "start": 1000.0,
- "cash": 926.8,
- "open": [
-  {
-   "ticker": "KXLOWTLAX-26DEC28-B47.5",
-   "city": "Los Angeles",
-   "range": "47\u00b0 to 48\u00b0",
-   "side": "no",
-   "contracts": 31,
-   "ask": 98.0,
-   "cost": 30.38,
-   "fee": 0.0,
-   "bought_at": "2026-12-28T19:31:59+00:00",
-   "why": "patient offer taken"
-  },
-  {
-   "ticker": "KXLOWTLAX-26DEC28-B47.5",
-   "city": "Los Angeles",
-   "range": "47\u00b0 to 48\u00b0",
-   "side": "no",
-   "contracts": 53,
-   "ask": 98.0,
-   "cost": 51.94,
-   "fee": 0.0,
-   "bought_at": "2026-12-28T19:42:26+00:00",
-   "why": "patient offer taken"
-  }
- ],
+ "cash": 1010.8,
+ "open": [],
  "trades": [
   {
    "ticker": "KXLOWTNYC-26DEC27-B32.5",
@@ -350,14 +325,48 @@
    "settled_at": "2026-12-29T13:08:23+00:00",
    "pnl": 0.21,
    "balance_after": 1009.12
+  },
+  {
+   "ticker": "KXLOWTLAX-26DEC28-B47.5",
+   "city": "Los Angeles",
+   "range": "47\u00b0 to 48\u00b0",
+   "side": "no",
+   "contracts": 31,
+   "ask": 98.0,
+   "cost": 30.38,
+   "fee": 0.0,
+   "bought_at": "2026-12-28T19:31:59+00:00",
+   "why": "patient offer taken",
+   "result": "no",
+   "official_high": "50.00",
+   "settled_at": "2026-12-29T15:05:17+00:00",
+   "pnl": 0.62,
+   "balance_after": 1009.74
+  },
+  {
+   "ticker": "KXLOWTLAX-26DEC28-B47.5",
+   "city": "Los Angeles",
+   "range": "47\u00b0 to 48\u00b0",
+   "side": "no",
+   "contracts": 53,
+   "ask": 98.0,
+   "cost": 51.94,
+   "fee": 0.0,
+   "bought_at": "2026-12-28T19:42:26+00:00",
+   "why": "patient offer taken",
+   "result": "no",
+   "official_high": "50.00",
+   "settled_at": "2026-12-29T15:05:17+00:00",
+   "pnl": 1.06,
+   "balance_after": 1010.8
   }
  ],
  "waiting": [],
  "offers": {
   "KXLOWTDC-26DEC29-B35.5": {
    "price": 98.0,
-   "hour": 9,
-   "seen": 1798553069.281005
+   "hour": 10,
+   "seen": 1798556717.960727
   }
  },
  "budget": {
