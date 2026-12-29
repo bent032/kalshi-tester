@@ -1743,45 +1743,60 @@
  ],
  "waiting": [],
  "offers": {
-  "KXLOWTDEN-26DEC29-T20": {
-   "price": 94.0,
-   "hour": 9,
-   "seen": 1798560302.922057
-  },
-  "KXLOWTPHX-26DEC29-B47.5": {
+  "KXLOWTLAX-26DEC29-B52.5 yes": {
    "price": 97.0,
    "hour": 9,
-   "seen": 1798560075.928319
+   "seen": 1798563757.64838
   },
-  "KXLOWTHOU-26DEC29-T40 yes": {
-   "price": 93.0,
+  "KXLOWTLAX-26DEC29-B50.5": {
+   "price": 96.0,
+   "hour": 9,
+   "seen": 1798563862.8494
+  },
+  "KXLOWTDEN-26DEC29-T20": {
+   "price": 92.0,
    "hour": 10,
-   "seen": 1798561972.301127
+   "seen": 1798563757.64838
   },
-  "KXLOWTHOU-26DEC29-B39.5": {
+  "KXLOWTDEN-26DEC29-B20.5 yes": {
    "price": 94.0,
    "hour": 10,
-   "seen": 1798560075.928319
+   "seen": 1798564547.109887
   },
-  "KXLOWTATL-26DEC29-B29.5": {
+  "KXLOWTPHX-26DEC29-B47.5": {
+   "price": 98.0,
+   "hour": 10,
+   "seen": 1798563757.64838
+  },
+  "KXLOWTHOU-26DEC29-T40 yes": {
+   "price": 94.0,
+   "hour": 11,
+   "seen": 1798563757.64838
+  },
+  "KXLOWTHOU-26DEC29-B39.5": {
    "price": 96.0,
    "hour": 11,
-   "seen": 1798562756.781017
+   "seen": 1798563757.64838
   },
   "KXLOWTMIN-26DEC29-T25 yes": {
    "price": 97.0,
-   "hour": 10,
-   "seen": 1798561554.674613
+   "hour": 11,
+   "seen": 1798564680.083152
   },
   "KXLOWTATL-26DEC29-B31.5 yes": {
-   "price": 97.0,
-   "hour": 11,
-   "seen": 1798562756.7979
+   "price": 95.0,
+   "hour": 12,
+   "seen": 1798563757.64838
   },
-  "KXLOWTDEN-26DEC29-B20.5 yes": {
-   "price": 92.0,
-   "hour": 9,
-   "seen": 1798562473.131908
+  "KXLOWTATL-26DEC29-B29.5": {
+   "price": 95.0,
+   "hour": 12,
+   "seen": 1798563757.64838
+  },
+  "KXLOWTPHX-26DEC29-T48 yes": {
+   "price": 98.0,
+   "hour": 10,
+   "seen": 1798564066.135442
   }
  },
  "budget": {
