@@ -1252,12 +1252,17 @@
   "KXLOWTATL-26DEC29-B29.5": {
    "price": 95.0,
    "hour": 10,
-   "seen": 1798556715.109404
+   "seen": 1798556851.12315
   },
   "KXLOWTDC-26DEC29-B35.5": {
    "price": 98.0,
    "hour": 10,
    "seen": 1798556717.960727
+  },
+  "KXLOWTMIA-26DEC29-B52.5": {
+   "price": 96.0,
+   "hour": 10,
+   "seen": 1798557023.58605
   }
  },
  "budget": {
