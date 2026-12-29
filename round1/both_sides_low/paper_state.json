@@ -1756,7 +1756,7 @@
   "KXLOWTHOU-26DEC29-T40 yes": {
    "price": 93.0,
    "hour": 10,
-   "seen": 1798561183.240923
+   "seen": 1798561972.301127
   },
   "KXLOWTHOU-26DEC29-B39.5": {
    "price": 94.0,
@@ -1766,7 +1766,7 @@
   "KXLOWTATL-26DEC29-B29.5": {
    "price": 96.0,
    "hour": 11,
-   "seen": 1798560873.637858
+   "seen": 1798562756.781017
   },
   "KXLOWTMIN-26DEC29-T25 yes": {
    "price": 97.0,
@@ -1776,12 +1776,12 @@
   "KXLOWTATL-26DEC29-B31.5 yes": {
    "price": 97.0,
    "hour": 11,
-   "seen": 1798560873.759619
+   "seen": 1798562756.7979
   },
   "KXLOWTDEN-26DEC29-B20.5 yes": {
    "price": 92.0,
    "hour": 9,
-   "seen": 1798561592.12585
+   "seen": 1798562473.131908
   }
  },
  "budget": {
