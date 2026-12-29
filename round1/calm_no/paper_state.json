@@ -500,18 +500,7 @@
   }
  ],
  "waiting": [],
- "offers": {
-  "KXLOWTDEN-26DEC29-T20": {
-   "price": 95.0,
-   "hour": 11,
-   "seen": 1798569475.156896
-  },
-  "KXLOWTPHX-26DEC29-B47.5": {
-   "price": 97.0,
-   "hour": 11,
-   "seen": 1798567844.577104
-  }
- },
+ "offers": {},
  "budget": {
   "KXLOWTNYC-26DEC27": 0.04,
   "KXLOWTSFO-26DEC27": 77.78,
