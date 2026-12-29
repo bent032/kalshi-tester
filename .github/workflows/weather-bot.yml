@@ -56,3 +56,18 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh workflow run weather-bot.yml --repo "$GITHUB_REPOSITORY" --ref main
+
+  # If GitHub's machine died partway through, start again right away instead of waiting for the backup.
+  # A run that broke within 10 minutes isn't restarted, so a broken bot can't loop.
+  restart:
+    needs: run
+    if: ${{ failure() }}
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          secs=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/jobs" \
+            --jq '.jobs[] | select(.name == "run") | (.completed_at | fromdate) - (.started_at | fromdate)')
+          echo "The bot ran for $secs seconds"
+          if [ "$secs" -gt 600 ]; then gh workflow run weather-bot.yml --repo "$GITHUB_REPOSITORY" --ref main; fi
