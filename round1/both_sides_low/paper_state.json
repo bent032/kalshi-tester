@@ -1,6 +1,6 @@
 {
  "start": 1000.0,
- "cash": 639.18,
+ "cash": 596.77,
  "open": [
   {
    "ticker": "KXLOWTATL-26DEC29-B29.5",
@@ -660,6 +660,54 @@
    "cost": 6.86,
    "fee": 0.0,
    "bought_at": "2026-12-29T17:38:37+00:00",
+   "why": "patient offer taken"
+  },
+  {
+   "ticker": "KXLOWTLAX-26DEC29-B52.5",
+   "city": "Los Angeles",
+   "range": "52\u00b0 to 53\u00b0",
+   "side": "yes",
+   "contracts": 9,
+   "ask": 97.0,
+   "cost": 8.73,
+   "fee": 0.0,
+   "bought_at": "2026-12-29T17:48:56+00:00",
+   "why": "patient offer taken"
+  },
+  {
+   "ticker": "KXLOWTLAX-26DEC29-B52.5",
+   "city": "Los Angeles",
+   "range": "52\u00b0 to 53\u00b0",
+   "side": "yes",
+   "contracts": 8,
+   "ask": 97.0,
+   "cost": 7.76,
+   "fee": 0.0,
+   "bought_at": "2026-12-29T17:48:56+00:00",
+   "why": "patient offer taken"
+  },
+  {
+   "ticker": "KXLOWTLAX-26DEC29-B50.5",
+   "city": "Los Angeles",
+   "range": "50\u00b0 to 51\u00b0",
+   "side": "no",
+   "contracts": 1,
+   "ask": 96.0,
+   "cost": 0.96,
+   "fee": 0.0,
+   "bought_at": "2026-12-29T17:48:56+00:00",
+   "why": "patient offer taken"
+  },
+  {
+   "ticker": "KXLOWTLAX-26DEC29-B50.5",
+   "city": "Los Angeles",
+   "range": "50\u00b0 to 51\u00b0",
+   "side": "no",
+   "contracts": 26,
+   "ask": 96.0,
+   "cost": 24.96,
+   "fee": 0.0,
+   "bought_at": "2026-12-29T17:48:56+00:00",
    "why": "patient offer taken"
   }
  ],
@@ -1962,22 +2010,22 @@
   "KXLOWTLAX-26DEC29-B52.5 yes": {
    "price": 97.0,
    "hour": 9,
-   "seen": 1798565842.316844
+   "seen": 1798566416.463986
   },
   "KXLOWTLAX-26DEC29-B50.5": {
    "price": 96.0,
    "hour": 9,
-   "seen": 1798565826.444405
+   "seen": 1798566405.006162
   },
   "KXLOWTDEN-26DEC29-T20": {
    "price": 92.0,
    "hour": 10,
-   "seen": 1798563757.64838
+   "seen": 1798566527.50649
   },
   "KXLOWTDEN-26DEC29-B20.5 yes": {
    "price": 94.0,
    "hour": 10,
-   "seen": 1798564547.109887
+   "seen": 1798566527.509096
   },
   "KXLOWTPHX-26DEC29-B47.5": {
    "price": 98.0,
@@ -2033,6 +2081,6 @@
   "KXLOWTDEN-26DEC29": 0.17,
   "KXLOWTMIN-26DEC29": 39.69,
   "KXLOWTPHX-26DEC29": 27.02,
-  "KXLOWTLAX-26DEC29": 43.08
+  "KXLOWTLAX-26DEC29": 0.67
  }
 }
