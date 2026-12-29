@@ -1,6 +1,6 @@
 {
  "start": 1000.0,
- "cash": 949.99,
+ "cash": 932.85,
  "open": [
   {
    "ticker": "KXLOWTPHX-26DEC29-B47.5",
@@ -60,6 +60,54 @@
    "cost": 9.2,
    "fee": 0.0,
    "bought_at": "2026-12-29T17:48:56+00:00",
+   "why": "patient offer taken"
+  },
+  {
+   "ticker": "KXLOWTDEN-26DEC29-T20",
+   "city": "Denver",
+   "range": "19\u00b0 or below",
+   "side": "no",
+   "contracts": 6,
+   "ask": 95.0,
+   "cost": 5.7,
+   "fee": 0.0,
+   "bought_at": "2026-12-29T18:09:32+00:00",
+   "why": "patient offer taken"
+  },
+  {
+   "ticker": "KXLOWTDEN-26DEC29-T20",
+   "city": "Denver",
+   "range": "19\u00b0 or below",
+   "side": "no",
+   "contracts": 9,
+   "ask": 95.0,
+   "cost": 8.55,
+   "fee": 0.0,
+   "bought_at": "2026-12-29T18:09:32+00:00",
+   "why": "patient offer taken"
+  },
+  {
+   "ticker": "KXLOWTDEN-26DEC29-T20",
+   "city": "Denver",
+   "range": "19\u00b0 or below",
+   "side": "no",
+   "contracts": 1,
+   "ask": 95.0,
+   "cost": 0.95,
+   "fee": 0.0,
+   "bought_at": "2026-12-29T18:09:32+00:00",
+   "why": "patient offer taken"
+  },
+  {
+   "ticker": "KXLOWTPHX-26DEC29-B47.5",
+   "city": "Phoenix",
+   "range": "47\u00b0 to 48\u00b0",
+   "side": "no",
+   "contracts": 2,
+   "ask": 97.0,
+   "cost": 1.94,
+   "fee": 0.0,
+   "bought_at": "2026-12-29T18:09:32+00:00",
    "why": "patient offer taken"
   }
  ],
@@ -444,12 +492,12 @@
   "KXLOWTDEN-26DEC29-T20": {
    "price": 95.0,
    "hour": 11,
-   "seen": 1798567461.508008
+   "seen": 1798567673.544086
   },
   "KXLOWTPHX-26DEC29-B47.5": {
    "price": 97.0,
    "hour": 11,
-   "seen": 1798567461.508008
+   "seen": 1798567710.191858
   }
  },
  "budget": {
@@ -460,7 +508,7 @@
   "KXLOWTHOU-26DEC28": 0.31,
   "KXLOWTLAX-26DEC28": 43.98,
   "KXLOWTNYC-26DEC28": 54.51,
-  "KXLOWTPHX-26DEC29": 58.03,
-  "KXLOWTDEN-26DEC29": 78.44
+  "KXLOWTPHX-26DEC29": 56.09,
+  "KXLOWTDEN-26DEC29": 63.24
  }
 }
