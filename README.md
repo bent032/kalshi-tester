@@ -4,7 +4,7 @@ Updated 2026-12-29 04:34 UTC
 
 | Strat | Balance | Total profit | Settled | Won | Open bets |
 |---|---|---|---|---|---|
-| hour_safe | $1,106.83 | $+106.83 | 26 | 26 | 0 |
+| hour_safe | $1,106.59 | $+106.59 | 26 | 26 | 1 |
 | hour_hot | $1,059.26 | $+59.26 | 14 | 13 | 0 |
 | day_dip | $1,047.20 | $+47.20 | 1 | 1 | 0 |
 | day_favorite | $1,047.20 | $+47.20 | 1 | 1 | 0 |
@@ -15,4 +15,4 @@ Updated 2026-12-29 04:34 UTC
 | day_safe | $1,014.07 | $+14.07 | 1 | 1 | 0 |
 | day_steady | $1,009.80 | $+9.80 | 1 | 1 | 0 |
 
-Bitcoin prices: Coinbase, 350 minutes, latest $49,071.10, read 2026-12-29 03:55 UTC
+Bitcoin prices: Coinbase, 349 minutes, latest $49,169.70, read 2026-12-29 04:34 UTC
