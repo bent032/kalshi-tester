@@ -1,6 +1,6 @@
 {
  "start": 1000.0,
- "cash": 932.35,
+ "cash": 927.7,
  "open": [
   {
    "ticker": "KXLOWTLAX-26DEC28-B49.5",
@@ -96,6 +96,18 @@
    "cost": 8.82,
    "fee": 0.0,
    "bought_at": "2026-12-28T19:31:59+00:00",
+   "why": "patient offer taken"
+  },
+  {
+   "ticker": "KXLOWTATL-26DEC29-B29.5",
+   "city": "Atlanta",
+   "range": "29\u00b0 to 30\u00b0",
+   "side": "no",
+   "contracts": 5,
+   "ask": 93.0,
+   "cost": 4.65,
+   "fee": 0.0,
+   "bought_at": "2026-12-29T14:09:33+00:00",
    "why": "patient offer taken"
   }
  ],
@@ -1258,7 +1270,18 @@
   }
  ],
  "waiting": [],
- "offers": {},
+ "offers": {
+  "KXLOWTDC-26DEC29-B35.5": {
+   "price": 98.0,
+   "hour": 9,
+   "seen": 1798553069.281005
+  },
+  "KXLOWTATL-26DEC29-B29.5": {
+   "price": 93.0,
+   "hour": 9,
+   "seen": 1798553180.780451
+  }
+ },
  "budget": {
   "KXLOWTMIA-26DEC27": 79.84,
   "KXLOWTATL-26DEC27": 94.1,
@@ -1271,6 +1294,7 @@
   "KXLOWTHOU-26DEC28": 0.5,
   "KXLOWTLAX-26DEC28": 0.24,
   "KXLOWTOKC-26DEC28": 13.1,
-  "KXLOWTNYC-26DEC28": 40.58
+  "KXLOWTNYC-26DEC28": 40.58,
+  "KXLOWTATL-26DEC29": 88.59
  }
 }
