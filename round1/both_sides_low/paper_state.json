@@ -2022,7 +2022,12 @@
   "KXLOWTDEN-26DEC29-B20.5 yes": {
    "price": 92.0,
    "hour": 13,
-   "seen": 1798574561.84252
+   "seen": 1798575637.145157
+  },
+  "KXLOWTLAX-26DEC29-B50.5": {
+   "price": 98.0,
+   "hour": 12,
+   "seen": 1798575840.310351
   }
  },
  "budget": {
