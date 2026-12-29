@@ -1,7 +1,20 @@
 {
  "start": 1000.0,
- "cash": 1011.51,
- "open": [],
+ "cash": 981.13,
+ "open": [
+  {
+   "ticker": "KXLOWTPHX-26DEC29-B47.5",
+   "city": "Phoenix",
+   "range": "47\u00b0 to 48\u00b0",
+   "side": "no",
+   "contracts": 31,
+   "ask": 98.0,
+   "cost": 30.38,
+   "fee": 0.0,
+   "bought_at": "2026-12-29T17:28:18+00:00",
+   "why": "patient offer taken"
+  }
+ ],
  "trades": [
   {
    "ticker": "KXLOWTNYC-26DEC27-B32.5",
@@ -388,7 +401,7 @@
   "KXLOWTPHX-26DEC29-B47.5": {
    "price": 98.0,
    "hour": 10,
-   "seen": 1798563757.64838
+   "seen": 1798565143.2487
   },
   "KXLOWTHOU-26DEC29-B39.5": {
    "price": 96.0,
@@ -408,6 +421,7 @@
   "KXLOWTSAN-26DEC27": 58.4,
   "KXLOWTHOU-26DEC28": 0.31,
   "KXLOWTLAX-26DEC28": 43.98,
-  "KXLOWTNYC-26DEC28": 54.51
+  "KXLOWTNYC-26DEC28": 54.51,
+  "KXLOWTPHX-26DEC29": 70.77
  }
 }

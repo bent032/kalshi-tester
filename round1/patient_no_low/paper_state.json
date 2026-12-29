@@ -1,6 +1,6 @@
 {
  "start": 1000.0,
- "cash": 824.73,
+ "cash": 777.07,
  "open": [
   {
    "ticker": "KXLOWTATL-26DEC29-B29.5",
@@ -216,6 +216,54 @@
    "cost": 10.56,
    "fee": 0.0,
    "bought_at": "2026-12-29T16:16:31+00:00",
+   "why": "patient offer taken"
+  },
+  {
+   "ticker": "KXLOWTLAX-26DEC29-B50.5",
+   "city": "Los Angeles",
+   "range": "50\u00b0 to 51\u00b0",
+   "side": "no",
+   "contracts": 3,
+   "ask": 96.0,
+   "cost": 2.88,
+   "fee": 0.0,
+   "bought_at": "2026-12-29T17:28:18+00:00",
+   "why": "patient offer taken"
+  },
+  {
+   "ticker": "KXLOWTLAX-26DEC29-B50.5",
+   "city": "Los Angeles",
+   "range": "50\u00b0 to 51\u00b0",
+   "side": "no",
+   "contracts": 5,
+   "ask": 96.0,
+   "cost": 4.8,
+   "fee": 0.0,
+   "bought_at": "2026-12-29T17:28:18+00:00",
+   "why": "patient offer taken"
+  },
+  {
+   "ticker": "KXLOWTLAX-26DEC29-B50.5",
+   "city": "Los Angeles",
+   "range": "50\u00b0 to 51\u00b0",
+   "side": "no",
+   "contracts": 10,
+   "ask": 96.0,
+   "cost": 9.6,
+   "fee": 0.0,
+   "bought_at": "2026-12-29T17:28:18+00:00",
+   "why": "patient offer taken"
+  },
+  {
+   "ticker": "KXLOWTPHX-26DEC29-B47.5",
+   "city": "Phoenix",
+   "range": "47\u00b0 to 48\u00b0",
+   "side": "no",
+   "contracts": 31,
+   "ask": 98.0,
+   "cost": 30.38,
+   "fee": 0.0,
+   "bought_at": "2026-12-29T17:28:18+00:00",
    "why": "patient offer taken"
   }
  ],
@@ -1331,7 +1379,7 @@
   "KXLOWTLAX-26DEC29-B50.5": {
    "price": 96.0,
    "hour": 9,
-   "seen": 1798563862.8494
+   "seen": 1798565270.277244
   },
   "KXLOWTDEN-26DEC29-T20": {
    "price": 92.0,
@@ -1341,7 +1389,7 @@
   "KXLOWTPHX-26DEC29-B47.5": {
    "price": 98.0,
    "hour": 10,
-   "seen": 1798563757.64838
+   "seen": 1798565143.2487
   },
   "KXLOWTHOU-26DEC29-B39.5": {
    "price": 96.0,
@@ -1368,6 +1416,8 @@
   "KXLOWTNYC-26DEC28": 45.81,
   "KXLOWTATL-26DEC29": 0.21,
   "KXLOWTHOU-26DEC29": 89.99,
-  "KXLOWTDEN-26DEC29": 0.62
+  "KXLOWTDEN-26DEC29": 0.62,
+  "KXLOWTLAX-26DEC29": 65.19,
+  "KXLOWTPHX-26DEC29": 50.37
  }
 }
