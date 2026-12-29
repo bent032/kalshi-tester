@@ -1,2 +1,3 @@
 ticker,range,side,contracts,price,cost,fee,bought_at,minutes_left,result,btc_price,settled_at,pnl,balance_after
 KXBTCD-26DEC2817-T47499.99,"$47,500 or above",yes,215,93.0,199.95,0.98,2026-12-28T16:00:00+00:00,360,yes,48615.20,2026-12-28T22:01:00+00:00,14.07,1014.07
+KXBTCD-26DEC2917-T49499.99,"$49,500 or above",no,211,96.0,202.56,0.57,2026-12-29T16:00:00+00:00,360,no,48084.60,2026-12-29T22:02:00+00:00,7.87,1021.94
