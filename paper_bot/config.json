@@ -1,8 +1,6 @@
 {
   "series": [
-    "KXBTC15M",
-    "KXETH15M",
-    "KXSOL15M"
+    "KXBTC15M"
   ],
   "starting_paper_balance": 1000.0,
   "stake_fraction": 0.1,
@@ -25,7 +23,7 @@
     "https://external-api.kalshi.com/trade-api/v2"
   ],
   "data_dir": "data",
-  "round": "round4",
+  "round": "round5",
   "momentum_weight": 0.0,
   "mode": "favorite",
   "model_min_prob": null,
@@ -106,17 +104,6 @@
         "hold_seconds": 10,
         "stop_loss_cents": 60,
         "entry_window_seconds": 90
-      }
-    },
-    {
-      "name": "wait_10s_60c_sol",
-      "description": "wait_10s with a 60c stop, Solana only",
-      "overrides": {
-        "hold_seconds": 10,
-        "stop_loss_cents": 60,
-        "series": [
-          "KXSOL15M"
-        ]
       }
     },
     {

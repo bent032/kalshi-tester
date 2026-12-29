@@ -27,6 +27,7 @@ OLD = [
     {"name": "smart_size", "overrides": {"sizing": "smart"}},
     {"name": "avoid_news", "overrides": {"skip_times_et": [["08:20", "08:50"], ["09:20", "09:50"], ["13:50", "14:20"], ["15:50", "16:10"]]}},
     {"name": "last_90s", "overrides": {"entry_window_seconds": 90}},
+    {"name": "wait_10s_60c_sol", "overrides": {"hold_seconds": 10, "stop_loss_cents": 60, "series": ["KXSOL15M"]}},
     {"name": "far_from_line", "overrides": {"min_line_distance": 2, "stop_loss_cents": 65}},
 ]
 
@@ -221,12 +222,12 @@ class StrategyTests(unittest.TestCase):
         cfgs = {c["name"]: c for c in bot.build_strategies(make_cfg(self.tmp))}
         self.assertEqual(set(cfgs), {
             "wait_10s", "wait_10s_55c", "wait_10s_60c", "wait_10s_70c", "wait_10s_60c_last90",
-            "wait_10s_60c_sol", "wait_10s_60c_half", "wait_10s_max90", "wait_20s", "model_stop_wait10",
+            "wait_10s_60c_half", "wait_10s_max90", "wait_20s", "model_stop_wait10",
             "last30_95", "last30_97", "adaptive", "adaptive_wide_stop", "wait_model", "wait_model_exit70",
             "wait_model_60c_80", "calm_only", "calm_only_wait10",
             "model_stop", "no_stop"})
         self.assertEqual({c["data_dir"] for c in cfgs.values()},
-                         {os.path.join(self.tmp, "round4", n) for n in cfgs})
+                         {os.path.join(self.tmp, "round5", n) for n in cfgs})
         # a setting only counts if the engine knows it: every override must exist in the base settings
         base = make_cfg(self.tmp)
         for s in base["strategies"]:
@@ -460,8 +461,12 @@ class FilterTests(unittest.TestCase):
         markets = {s: (row, "yes", {"series": s, "close_time": "2026-12-21T15:00:00Z", "prev_results": []})
                    for s in ("KXBTC15M", "KXSOL15M")}
         count = lambda n: len(backtest.run_strategy(markets, self.cfg(n))["trades"])
-        self.assertEqual((count("wait_10s_60c"), count("wait_10s_60c_sol")), (2, 1))
+        self.assertEqual((count("wait_10s_60c"), count("wait_10s_60c_sol")), (1, 1))
         self.assertEqual(self.cfg("wait_10s_60c_sol")["series"], ["KXSOL15M"])
+
+    def test_live_strats_trade_bitcoin_only(self):
+        base = make_cfg(tempfile.gettempdir())
+        self.assertEqual({tuple(c["series"]) for c in bot.build_strategies(base)}, {("KXBTC15M",)})
 
     def test_recorder_knows_previous_results(self):
         tmp = tempfile.mkdtemp()
@@ -1042,8 +1047,8 @@ class LiveStatusTests(unittest.TestCase):
     def test_balances_count_open_trades_and_change_this_run(self):
         import live_status
         tmp = tempfile.mkdtemp()
-        os.makedirs(os.path.join(tmp, "round4", "wait_10s"))
-        with open(os.path.join(tmp, "round4", "wait_10s", "paper_state.json"), "w") as f:
+        os.makedirs(os.path.join(tmp, "round5", "wait_10s"))
+        with open(os.path.join(tmp, "round5", "wait_10s", "paper_state.json"), "w") as f:
             json.dump({"balance": 950.0, "positions": [{"cost": 99.0, "entry_fee": 1.0}],
                        "trades": [{"pnl": 60.0}, {"pnl": -10.0}]}, f)
         rows = {v["name"]: v for v in live_status.balances(tmp)}

@@ -4,7 +4,7 @@ Paper money only. The bot reads Kalshi's public market data and live coin prices
 
 ## Strats tested side by side
 
-**Round 4, the 30-day test (Dec 27 to Jan 26): 21 strats**, all started together. Each has its own $1,000 paper balance and its own folder in `data/round4/` and bets 10% of its cash per trade, with no trade limit. Round 3 (Dec 26 to 27, up to 100 trades each) is kept in `data/round3/`. Unless the table says otherwise, a strat trades the Bitcoin, Ethereum and Solana 15-min markets.
+**Round 5, the 30-day Bitcoin test (Dec 29 to Jan 28): 20 strats**, all started together. Each has its own $1,000 paper balance and its own folder in `data/round5/` and bets 10% of its cash per trade, with no trade limit. They trade only the Bitcoin 15-min markets. Earlier rounds, which also traded Ethereum and Solana, are kept in `data/round4/` (Dec 27 to 29) and `data/round3/` (Dec 26 to 27, up to 100 trades each).
 
 **Price must hold first**
 
@@ -15,7 +15,6 @@ Paper money only. The bot reads Kalshi's public market data and live coin prices
 | `wait_10s_60c` | wait_10s with a 60c stop |
 | `wait_10s_70c` | wait_10s with a 70c stop |
 | `wait_10s_60c_last90` | wait_10s with a 60c stop, only buys in the last 90 seconds |
-| `wait_10s_60c_sol` | wait_10s with a 60c stop, Solana only |
 | `wait_10s_60c_half` | wait_10s with a 60c stop and half-size bets (5%) |
 | `wait_10s_max90` | wait_10s, but never pays over 90c |
 | `wait_20s` | wait_10s, but the price must hold for 20 seconds |
@@ -121,7 +120,7 @@ The comparison table shows both side by side, plus the difference (**slippage**)
 
 ## Price recording and backtesting
 
-While it runs, the bot records every 15-min market (all 3 coins) once a second: Kalshi's prices, the live coin price, the target, and the model's odds. Files are `data/prices/prices_*.csv.gz`, and how each market ended goes in `data/prices/results.csv`. Recording continues even when every version is paused.
+While it runs, the bot records every Bitcoin 15-min market (Ethereum and Solana too until Dec 29) once a second: Kalshi's prices, the live coin price, the target, and the model's odds. Files are `data/prices/prices_*.csv.gz`, and how each market ended goes in `data/prices/results.csv`. Recording continues even when every version is paused.
 
 `python backtest.py` replays all of it through every strat in `config.json`. Each starts with $1,000 and bets 10% of the cash it has at that moment, fees included, using the same entry and exit code as the live bot. It prints:
 
@@ -174,7 +173,7 @@ python backtest.py         # backtest recorded prices
 
 ## Output files
 
-Each version's folder (`data/round4/wait_10s/` and so on) holds:
+Each version's folder (`data/round5/wait_10s/` and so on) holds:
 
 - `trades.csv`: every closed trade with side, entry, exit, how it ended (settled win or loss, stop loss, model stop, take profit, scalp profit, scalp stop or scalp timeout), P&L and balance.
 - `decisions.csv`: the latest decisions and the reason for each (older ones are in the git history).
