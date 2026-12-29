@@ -1,5 +1,5 @@
 {
-  "balance": 727.16,
+  "balance": 733.89,
   "starting_balance": 1000.0,
   "positions": [],
   "trades": [
@@ -464,6 +464,27 @@
       "ideal_exit": 100,
       "pnl_simple": 0.69,
       "balance_after": 727.16
+    },
+    {
+      "series": "KXETH15M",
+      "ticker": "KXETH15M-26DEC291030-30",
+      "side": "no",
+      "contracts": 79,
+      "entry_cents": 90.9,
+      "cost": 71.81,
+      "entry_fee": 0.46,
+      "ideal_entry": 90.9,
+      "entry_fee_rate": 0.07,
+      "entered_at": "2026-12-29T15:29:38.272849+00:00",
+      "close_time": "2026-12-29T15:30:00Z",
+      "exit_cents": 100,
+      "exit_fee": 0.0,
+      "exit_how": "settled_win",
+      "exited_at": "2026-12-29T15:30:14.880941+00:00",
+      "pnl": 6.73,
+      "ideal_exit": 100,
+      "pnl_simple": 6.73,
+      "balance_after": 733.89
     }
   ],
   "traded_markets": [
@@ -488,7 +509,8 @@
     "KXSOL15M-26DEC290430-30",
     "KXETH15M-26DEC290430-30",
     "KXETH15M-26DEC290530-30",
-    "KXETH15M-26DEC290915-15"
+    "KXETH15M-26DEC290915-15",
+    "KXETH15M-26DEC291030-30"
   ],
   "consecutive_losses": 0,
   "day": "2026-12-29",
