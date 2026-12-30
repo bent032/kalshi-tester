@@ -2600,10 +2600,10 @@
  ],
  "waiting": [],
  "offers": {
-  "KXLOWTLAX-26DEC30-B52.5": {
-   "price": 95.0,
-   "hour": 12,
-   "seen": 1798663405.401835
+  "KXLOWTLAX-26DEC30-B54.5 yes": {
+   "price": 97.0,
+   "hour": 13,
+   "seen": 1798665324.949197
   }
  },
  "budget": {
