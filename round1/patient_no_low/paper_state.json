@@ -1,6 +1,6 @@
 {
  "start": 1000.0,
- "cash": 803.88,
+ "cash": 789.63,
  "open": [
   {
    "ticker": "KXLOWTATL-26DEC30-B30.5",
@@ -252,6 +252,18 @@
    "cost": 14.25,
    "fee": 0.0,
    "bought_at": "2026-12-30T20:37:35+00:00",
+   "why": "patient offer taken"
+  },
+  {
+   "ticker": "KXLOWTLAX-26DEC30-B52.5",
+   "city": "Los Angeles",
+   "range": "52\u00b0 to 53\u00b0",
+   "side": "no",
+   "contracts": 15,
+   "ask": 95.0,
+   "cost": 14.25,
+   "fee": 0.0,
+   "bought_at": "2026-12-30T20:47:49+00:00",
    "why": "patient offer taken"
   }
  ],
@@ -1911,7 +1923,7 @@
   "KXLOWTLAX-26DEC30-B52.5": {
    "price": 95.0,
    "hour": 12,
-   "seen": 1798663045.520062
+   "seen": 1798663405.401835
   }
  },
  "budget": {
@@ -1934,6 +1946,6 @@
   "KXLOWTSFO-26DEC29": 67.0,
   "KXLOWTATL-26DEC30": 0.76,
   "KXLOWTDEN-26DEC30": 0.11,
-  "KXLOWTLAX-26DEC30": 48.75
+  "KXLOWTLAX-26DEC30": 34.5
  }
 }
