@@ -1,7 +1,200 @@
 {
  "start": 1000.0,
- "cash": 1039.85,
- "open": [],
+ "cash": 936.17,
+ "open": [
+  {
+   "ticker": "KXLOWTATL-26DEC30-B30.5",
+   "city": "Atlanta",
+   "range": "30\u00b0 to 31\u00b0",
+   "side": "no",
+   "contracts": 9,
+   "ask": 96.0,
+   "cost": 8.64,
+   "fee": 0.0,
+   "bought_at": "2026-12-30T15:08:37+00:00",
+   "why": "patient offer taken"
+  },
+  {
+   "ticker": "KXLOWTATL-26DEC30-B30.5",
+   "city": "Atlanta",
+   "range": "30\u00b0 to 31\u00b0",
+   "side": "no",
+   "contracts": 10,
+   "ask": 96.0,
+   "cost": 9.6,
+   "fee": 0.0,
+   "bought_at": "2026-12-30T15:08:37+00:00",
+   "why": "patient offer taken"
+  },
+  {
+   "ticker": "KXLOWTATL-26DEC30-B30.5",
+   "city": "Atlanta",
+   "range": "30\u00b0 to 31\u00b0",
+   "side": "no",
+   "contracts": 15,
+   "ask": 96.0,
+   "cost": 14.4,
+   "fee": 0.0,
+   "bought_at": "2026-12-30T15:08:37+00:00",
+   "why": "patient offer taken"
+  },
+  {
+   "ticker": "KXLOWTATL-26DEC30-B30.5",
+   "city": "Atlanta",
+   "range": "30\u00b0 to 31\u00b0",
+   "side": "no",
+   "contracts": 4,
+   "ask": 96.0,
+   "cost": 3.84,
+   "fee": 0.0,
+   "bought_at": "2026-12-30T15:08:37+00:00",
+   "why": "patient offer taken"
+  },
+  {
+   "ticker": "KXLOWTATL-26DEC30-B30.5",
+   "city": "Atlanta",
+   "range": "30\u00b0 to 31\u00b0",
+   "side": "no",
+   "contracts": 10,
+   "ask": 96.0,
+   "cost": 9.6,
+   "fee": 0.0,
+   "bought_at": "2026-12-30T15:08:37+00:00",
+   "why": "patient offer taken"
+  },
+  {
+   "ticker": "KXLOWTATL-26DEC30-B30.5",
+   "city": "Atlanta",
+   "range": "30\u00b0 to 31\u00b0",
+   "side": "no",
+   "contracts": 1,
+   "ask": 96.0,
+   "cost": 0.96,
+   "fee": 0.0,
+   "bought_at": "2026-12-30T15:08:37+00:00",
+   "why": "patient offer taken"
+  },
+  {
+   "ticker": "KXLOWTATL-26DEC30-B30.5",
+   "city": "Atlanta",
+   "range": "30\u00b0 to 31\u00b0",
+   "side": "no",
+   "contracts": 3,
+   "ask": 96.0,
+   "cost": 2.88,
+   "fee": 0.0,
+   "bought_at": "2026-12-30T15:08:37+00:00",
+   "why": "patient offer taken"
+  },
+  {
+   "ticker": "KXLOWTATL-26DEC30-B30.5",
+   "city": "Atlanta",
+   "range": "30\u00b0 to 31\u00b0",
+   "side": "no",
+   "contracts": 13,
+   "ask": 96.0,
+   "cost": 12.48,
+   "fee": 0.0,
+   "bought_at": "2026-12-30T15:08:37+00:00",
+   "why": "patient offer taken"
+  },
+  {
+   "ticker": "KXLOWTATL-26DEC30-B30.5",
+   "city": "Atlanta",
+   "range": "30\u00b0 to 31\u00b0",
+   "side": "no",
+   "contracts": 8,
+   "ask": 96.0,
+   "cost": 7.68,
+   "fee": 0.0,
+   "bought_at": "2026-12-30T15:08:37+00:00",
+   "why": "patient offer taken"
+  },
+  {
+   "ticker": "KXLOWTATL-26DEC30-B30.5",
+   "city": "Atlanta",
+   "range": "30\u00b0 to 31\u00b0",
+   "side": "no",
+   "contracts": 5,
+   "ask": 96.0,
+   "cost": 4.8,
+   "fee": 0.0,
+   "bought_at": "2026-12-30T15:08:37+00:00",
+   "why": "patient offer taken"
+  },
+  {
+   "ticker": "KXLOWTATL-26DEC30-B30.5",
+   "city": "Atlanta",
+   "range": "30\u00b0 to 31\u00b0",
+   "side": "no",
+   "contracts": 4,
+   "ask": 96.0,
+   "cost": 3.84,
+   "fee": 0.0,
+   "bought_at": "2026-12-30T15:08:37+00:00",
+   "why": "patient offer taken"
+  },
+  {
+   "ticker": "KXLOWTATL-26DEC30-B30.5",
+   "city": "Atlanta",
+   "range": "30\u00b0 to 31\u00b0",
+   "side": "no",
+   "contracts": 10,
+   "ask": 96.0,
+   "cost": 9.6,
+   "fee": 0.0,
+   "bought_at": "2026-12-30T15:08:37+00:00",
+   "why": "patient offer taken"
+  },
+  {
+   "ticker": "KXLOWTATL-26DEC30-B30.5",
+   "city": "Atlanta",
+   "range": "30\u00b0 to 31\u00b0",
+   "side": "no",
+   "contracts": 4,
+   "ask": 96.0,
+   "cost": 3.84,
+   "fee": 0.0,
+   "bought_at": "2026-12-30T15:08:37+00:00",
+   "why": "patient offer taken"
+  },
+  {
+   "ticker": "KXLOWTATL-26DEC30-B30.5",
+   "city": "Atlanta",
+   "range": "30\u00b0 to 31\u00b0",
+   "side": "no",
+   "contracts": 4,
+   "ask": 96.0,
+   "cost": 3.84,
+   "fee": 0.0,
+   "bought_at": "2026-12-30T15:08:37+00:00",
+   "why": "patient offer taken"
+  },
+  {
+   "ticker": "KXLOWTATL-26DEC30-B30.5",
+   "city": "Atlanta",
+   "range": "30\u00b0 to 31\u00b0",
+   "side": "no",
+   "contracts": 1,
+   "ask": 96.0,
+   "cost": 0.96,
+   "fee": 0.0,
+   "bought_at": "2026-12-30T15:08:37+00:00",
+   "why": "patient offer taken"
+  },
+  {
+   "ticker": "KXLOWTATL-26DEC30-B30.5",
+   "city": "Atlanta",
+   "range": "30\u00b0 to 31\u00b0",
+   "side": "no",
+   "contracts": 7,
+   "ask": 96.0,
+   "cost": 6.72,
+   "fee": 0.0,
+   "bought_at": "2026-12-30T15:08:37+00:00",
+   "why": "patient offer taken"
+  }
+ ],
  "trades": [
   {
    "ticker": "KXLOWTMIA-26DEC27-B63.5",
@@ -2338,7 +2531,12 @@
   "KXLOWTATL-26DEC30-B30.5": {
    "price": 96.0,
    "hour": 10,
-   "seen": 1798643013.555191
+   "seen": 1798643267.119447
+  },
+  "KXLOWTATL-26DEC30-B32.5 yes": {
+   "price": 96.0,
+   "hour": 10,
+   "seen": 1798643317.540079
   }
  },
  "budget": {
@@ -2360,6 +2558,7 @@
   "KXLOWTMIN-26DEC29": 39.69,
   "KXLOWTPHX-26DEC29": 25.08,
   "KXLOWTLAX-26DEC29": 0.67,
-  "KXLOWTSFO-26DEC29": 58.5
+  "KXLOWTSFO-26DEC29": 58.5,
+  "KXLOWTATL-26DEC30": 0.3
  }
 }
