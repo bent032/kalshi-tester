@@ -1,6 +1,6 @@
 {
  "start": 1000.0,
- "cash": 919.39,
+ "cash": 839.03,
  "open": [
   {
    "ticker": "KXLOWTATL-26DEC30-B30.5",
@@ -204,6 +204,18 @@
    "cost": 12.74,
    "fee": 0.0,
    "bought_at": "2026-12-30T16:24:20+00:00",
+   "why": "patient offer taken"
+  },
+  {
+   "ticker": "KXLOWTDEN-26DEC30-T22",
+   "city": "Denver",
+   "range": "21\u00b0 or below",
+   "side": "no",
+   "contracts": 82,
+   "ask": 98.0,
+   "cost": 80.36,
+   "fee": 0.0,
+   "bought_at": "2026-12-30T16:29:23+00:00",
    "why": "patient offer taken"
   }
  ],
@@ -1863,12 +1875,12 @@
   "KXLOWTDEN-26DEC30-T22": {
    "price": 98.0,
    "hour": 9,
-   "seen": 1798647829.908931
+   "seen": 1798647983.890363
   },
   "KXLOWTATL-26DEC30-B30.5": {
    "price": 92.0,
    "hour": 11,
-   "seen": 1798647420.629885
+   "seen": 1798648057.376056
   }
  },
  "budget": {
@@ -1890,6 +1902,6 @@
   "KXLOWTPHX-26DEC29": 35.69,
   "KXLOWTSFO-26DEC29": 67.0,
   "KXLOWTATL-26DEC30": 0.76,
-  "KXLOWTDEN-26DEC30": 80.47
+  "KXLOWTDEN-26DEC30": 0.11
  }
 }
