@@ -2552,20 +2552,10 @@
  ],
  "waiting": [],
  "offers": {
-  "KXLOWTATL-26DEC30-B32.5 yes": {
-   "price": 95.0,
-   "hour": 13,
-   "seen": 1798656446.947535
-  },
-  "KXLOWTNOLA-26DEC30-B39.5": {
-   "price": 93.0,
-   "hour": 12,
-   "seen": 1798653829.716006
-  },
   "KXLOWTLAX-26DEC30-B52.5": {
    "price": 95.0,
-   "hour": 10,
-   "seen": 1798654443.43584
+   "hour": 11,
+   "seen": 1798657212.181473
   }
  },
  "budget": {
