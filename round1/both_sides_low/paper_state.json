@@ -1,31 +1,7 @@
 {
  "start": 1000.0,
- "cash": 878.39,
+ "cash": 973.39,
  "open": [
-  {
-   "ticker": "KXLOWTDEN-26DEC30-T22",
-   "city": "Denver",
-   "range": "21\u00b0 or below",
-   "side": "no",
-   "contracts": 13,
-   "ask": 98.0,
-   "cost": 12.74,
-   "fee": 0.0,
-   "bought_at": "2026-12-30T16:24:20+00:00",
-   "why": "patient offer taken"
-  },
-  {
-   "ticker": "KXLOWTDEN-26DEC30-T22",
-   "city": "Denver",
-   "range": "21\u00b0 or below",
-   "side": "no",
-   "contracts": 82,
-   "ask": 98.0,
-   "cost": 80.36,
-   "fee": 0.0,
-   "bought_at": "2026-12-30T16:29:23+00:00",
-   "why": "patient offer taken"
-  },
   {
    "ticker": "KXLOWTLAX-26DEC30-B52.5",
    "city": "Los Angeles",
@@ -2700,10 +2676,50 @@
    "settled_at": "2026-12-31T13:05:14+00:00",
    "pnl": 0.28,
    "balance_after": 1044.17
+  },
+  {
+   "ticker": "KXLOWTDEN-26DEC30-T22",
+   "city": "Denver",
+   "range": "21\u00b0 or below",
+   "side": "no",
+   "contracts": 13,
+   "ask": 98.0,
+   "cost": 12.74,
+   "fee": 0.0,
+   "bought_at": "2026-12-30T16:24:20+00:00",
+   "why": "patient offer taken",
+   "result": "no",
+   "official_high": "22.00",
+   "settled_at": "2026-12-31T14:05:35+00:00",
+   "pnl": 0.26,
+   "balance_after": 1044.43
+  },
+  {
+   "ticker": "KXLOWTDEN-26DEC30-T22",
+   "city": "Denver",
+   "range": "21\u00b0 or below",
+   "side": "no",
+   "contracts": 82,
+   "ask": 98.0,
+   "cost": 80.36,
+   "fee": 0.0,
+   "bought_at": "2026-12-30T16:29:23+00:00",
+   "why": "patient offer taken",
+   "result": "no",
+   "official_high": "22.00",
+   "settled_at": "2026-12-31T14:05:35+00:00",
+   "pnl": 1.64,
+   "balance_after": 1046.07
   }
  ],
  "waiting": [],
- "offers": {},
+ "offers": {
+  "KXLOWTEWR-26DEC31-B26.5": {
+   "price": 97.0,
+   "hour": 9,
+   "seen": 1798725634.043445
+  }
+ },
  "budget": {
   "KXLOWTMIA-26DEC27": 79.84,
   "KXLOWTATL-26DEC27": 94.1,
