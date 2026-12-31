@@ -1,6 +1,6 @@
 # BTC hourly and daily paper bot
 
-Updated 2026-12-31 16:02 UTC
+Updated 2026-12-31 16:33 UTC
 
 | Strat | Balance | Total profit | Settled | Won | Open bets |
 |---|---|---|---|---|---|
@@ -15,4 +15,4 @@ Updated 2026-12-31 16:02 UTC
 | day_safe | $1,031.10 | $+31.10 | 3 | 3 | 1 |
 | hour_safe | $986.84 | $-13.16 | 80 | 77 | 0 |
 
-Bitcoin prices: Coinbase, 350 minutes, latest $49,549.28, read 2026-12-31 16:02 UTC
+Bitcoin prices: Coinbase, 350 minutes, latest $49,107.49, read 2026-12-31 16:33 UTC
