@@ -1,7 +1,32 @@
 {
  "start": 1000.0,
- "cash": 1049.39,
- "open": [],
+ "cash": 1047.43,
+ "open": [
+  {
+   "ticker": "KXLOWTMIN-26DEC31-B25.5",
+   "city": "Minneapolis",
+   "range": "25\u00b0 to 26\u00b0",
+   "side": "yes",
+   "contracts": 1,
+   "ask": 98.0,
+   "cost": 0.98,
+   "fee": 0.0,
+   "bought_at": "2026-12-31T15:10:07+00:00",
+   "why": "patient offer taken"
+  },
+  {
+   "ticker": "KXLOWTMIN-26DEC31-B25.5",
+   "city": "Minneapolis",
+   "range": "25\u00b0 to 26\u00b0",
+   "side": "yes",
+   "contracts": 1,
+   "ask": 98.0,
+   "cost": 0.98,
+   "fee": 0.0,
+   "bought_at": "2026-12-31T15:10:07+00:00",
+   "why": "patient offer taken"
+  }
+ ],
  "trades": [
   {
    "ticker": "KXLOWTMIA-26DEC27-B63.5",
@@ -2746,7 +2771,7 @@
   "KXLOWTMIN-26DEC31-B25.5 yes": {
    "price": 98.0,
    "hour": 9,
-   "seen": 1798729492.108104
+   "seen": 1798729801.960702
   }
  },
  "budget": {
@@ -2771,6 +2796,7 @@
   "KXLOWTSFO-26DEC29": 58.5,
   "KXLOWTATL-26DEC30": 0.3,
   "KXLOWTDEN-26DEC30": 0.52,
-  "KXLOWTLAX-26DEC30": 11.63
+  "KXLOWTLAX-26DEC30": 11.63,
+  "KXLOWTMIN-26DEC31": 102.98
  }
 }
