@@ -1,24 +1,6 @@
 {
- "last_check": "2026-12-31T14:05:35+00:00",
+ "last_check": "2026-12-31T14:35:48+00:00",
  "forecast_run": "2026-12-31 13:00:00+00:00",
  "markets_seen": 144,
- "errors": {
-  "New York": "ConnectionError: https://noaa-nbm-grib2-pds.s3.amazonaws.com/blend.20261231/13/text/blend_nbstx.t13z: HTTP Error 404: Not Found",
-  "Chicago": "ConnectionError: https://noaa-nbm-grib2-pds.s3.amazonaws.com/blend.20261231/13/text/blend_nbstx.t13z: HTTP Error 404: Not Found",
-  "Miami": "ConnectionError: https://noaa-nbm-grib2-pds.s3.amazonaws.com/blend.20261231/13/text/blend_nbstx.t13z: HTTP Error 404: Not Found",
-  "Austin": "ConnectionError: https://noaa-nbm-grib2-pds.s3.amazonaws.com/blend.20261231/13/text/blend_nbstx.t13z: HTTP Error 404: Not Found",
-  "Philadelphia": "ConnectionError: https://noaa-nbm-grib2-pds.s3.amazonaws.com/blend.20261231/13/text/blend_nbstx.t13z: HTTP Error 404: Not Found",
-  "Houston": "ConnectionError: https://noaa-nbm-grib2-pds.s3.amazonaws.com/blend.20261231/13/text/blend_nbstx.t13z: HTTP Error 404: Not Found",
-  "Minneapolis": "ConnectionError: https://noaa-nbm-grib2-pds.s3.amazonaws.com/blend.20261231/13/text/blend_nbstx.t13z: HTTP Error 404: Not Found",
-  "Oklahoma City": "ConnectionError: https://noaa-nbm-grib2-pds.s3.amazonaws.com/blend.20261231/13/text/blend_nbstx.t13z: HTTP Error 404: Not Found",
-  "Washington DC": "ConnectionError: https://noaa-nbm-grib2-pds.s3.amazonaws.com/blend.20261231/13/text/blend_nbstx.t13z: HTTP Error 404: Not Found",
-  "Boston": "ConnectionError: https://noaa-nbm-grib2-pds.s3.amazonaws.com/blend.20261231/13/text/blend_nbstx.t13z: HTTP Error 404: Not Found",
-  "Dallas": "ConnectionError: https://noaa-nbm-grib2-pds.s3.amazonaws.com/blend.20261231/13/text/blend_nbstx.t13z: HTTP Error 404: Not Found",
-  "Atlanta": "ConnectionError: https://noaa-nbm-grib2-pds.s3.amazonaws.com/blend.20261231/13/text/blend_nbstx.t13z: HTTP Error 404: Not Found",
-  "San Antonio": "ConnectionError: https://noaa-nbm-grib2-pds.s3.amazonaws.com/blend.20261231/13/text/blend_nbstx.t13z: HTTP Error 404: Not Found",
-  "New Orleans": "ConnectionError: https://noaa-nbm-grib2-pds.s3.amazonaws.com/blend.20261231/13/text/blend_nbstx.t13z: HTTP Error 404: Not Found",
-  "Louisville": "ConnectionError: https://noaa-nbm-grib2-pds.s3.amazonaws.com/blend.20261231/13/text/blend_nbstx.t13z: HTTP Error 404: Not Found",
-  "Newark": "ConnectionError: https://noaa-nbm-grib2-pds.s3.amazonaws.com/blend.20261231/13/text/blend_nbstx.t13z: HTTP Error 404: Not Found",
-  "Trenton": "ConnectionError: https://noaa-nbm-grib2-pds.s3.amazonaws.com/blend.20261231/13/text/blend_nbstx.t13z: HTTP Error 404: Not Found"
- }
+ "errors": {}
 }
