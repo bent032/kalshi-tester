@@ -583,7 +583,13 @@
   }
  ],
  "waiting": [],
- "offers": {},
+ "offers": {
+  "KXLOWTDEN-26DEC31-T27": {
+   "price": 95.0,
+   "hour": 11,
+   "seen": 1798741315.298905
+  }
+ },
  "budget": {
   "KXLOWTSFO-26DEC27": 87.78,
   "KXLOWTMIN-26DEC28": 99.15,
