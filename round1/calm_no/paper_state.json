@@ -1,6 +1,6 @@
 {
  "start": 1000.0,
- "cash": 768.53,
+ "cash": 691.14,
  "open": [
   {
    "ticker": "KXLOWTSATX-27JAN01-B59.5",
@@ -264,6 +264,150 @@
    "cost": 2.85,
    "fee": 0.0,
    "bought_at": "2027-01-01T17:25:36+00:00",
+   "why": "patient offer taken"
+  },
+  {
+   "ticker": "KXLOWTCHI-27JAN01-B30.5",
+   "city": "Chicago",
+   "range": "30\u00b0 to 31\u00b0",
+   "side": "no",
+   "contracts": 3,
+   "ask": 98.0,
+   "cost": 2.94,
+   "fee": 0.0,
+   "bought_at": "2027-01-01T17:57:31+00:00",
+   "why": "patient offer taken"
+  },
+  {
+   "ticker": "KXLOWTCHI-27JAN01-B30.5",
+   "city": "Chicago",
+   "range": "30\u00b0 to 31\u00b0",
+   "side": "no",
+   "contracts": 13,
+   "ask": 98.0,
+   "cost": 12.74,
+   "fee": 0.0,
+   "bought_at": "2027-01-01T17:57:31+00:00",
+   "why": "patient offer taken"
+  },
+  {
+   "ticker": "KXLOWTCHI-27JAN01-B30.5",
+   "city": "Chicago",
+   "range": "30\u00b0 to 31\u00b0",
+   "side": "no",
+   "contracts": 22,
+   "ask": 98.0,
+   "cost": 21.56,
+   "fee": 0.0,
+   "bought_at": "2027-01-01T17:57:31+00:00",
+   "why": "patient offer taken"
+  },
+  {
+   "ticker": "KXLOWTCHI-27JAN01-B30.5",
+   "city": "Chicago",
+   "range": "30\u00b0 to 31\u00b0",
+   "side": "no",
+   "contracts": 1,
+   "ask": 98.0,
+   "cost": 0.98,
+   "fee": 0.0,
+   "bought_at": "2027-01-01T17:57:31+00:00",
+   "why": "patient offer taken"
+  },
+  {
+   "ticker": "KXLOWTCHI-27JAN01-B30.5",
+   "city": "Chicago",
+   "range": "30\u00b0 to 31\u00b0",
+   "side": "no",
+   "contracts": 10,
+   "ask": 98.0,
+   "cost": 9.8,
+   "fee": 0.0,
+   "bought_at": "2027-01-01T17:57:31+00:00",
+   "why": "patient offer taken"
+  },
+  {
+   "ticker": "KXLOWTCHI-27JAN01-B30.5",
+   "city": "Chicago",
+   "range": "30\u00b0 to 31\u00b0",
+   "side": "no",
+   "contracts": 3,
+   "ask": 98.0,
+   "cost": 2.94,
+   "fee": 0.0,
+   "bought_at": "2027-01-01T17:57:31+00:00",
+   "why": "patient offer taken"
+  },
+  {
+   "ticker": "KXLOWTCHI-27JAN01-B30.5",
+   "city": "Chicago",
+   "range": "30\u00b0 to 31\u00b0",
+   "side": "no",
+   "contracts": 6,
+   "ask": 98.0,
+   "cost": 5.88,
+   "fee": 0.0,
+   "bought_at": "2027-01-01T17:57:31+00:00",
+   "why": "patient offer taken"
+  },
+  {
+   "ticker": "KXLOWTCHI-27JAN01-B30.5",
+   "city": "Chicago",
+   "range": "30\u00b0 to 31\u00b0",
+   "side": "no",
+   "contracts": 4,
+   "ask": 98.0,
+   "cost": 3.92,
+   "fee": 0.0,
+   "bought_at": "2027-01-01T17:57:31+00:00",
+   "why": "patient offer taken"
+  },
+  {
+   "ticker": "KXLOWTCHI-27JAN01-B30.5",
+   "city": "Chicago",
+   "range": "30\u00b0 to 31\u00b0",
+   "side": "no",
+   "contracts": 4,
+   "ask": 98.0,
+   "cost": 3.92,
+   "fee": 0.0,
+   "bought_at": "2027-01-01T17:57:31+00:00",
+   "why": "patient offer taken"
+  },
+  {
+   "ticker": "KXLOWTCHI-27JAN01-B30.5",
+   "city": "Chicago",
+   "range": "30\u00b0 to 31\u00b0",
+   "side": "no",
+   "contracts": 4,
+   "ask": 98.0,
+   "cost": 3.92,
+   "fee": 0.0,
+   "bought_at": "2027-01-01T17:57:31+00:00",
+   "why": "patient offer taken"
+  },
+  {
+   "ticker": "KXLOWTCHI-27JAN01-B30.5",
+   "city": "Chicago",
+   "range": "30\u00b0 to 31\u00b0",
+   "side": "no",
+   "contracts": 8,
+   "ask": 98.0,
+   "cost": 7.84,
+   "fee": 0.0,
+   "bought_at": "2027-01-01T17:57:31+00:00",
+   "why": "patient offer taken"
+  },
+  {
+   "ticker": "KXLOWTOKC-27JAN01-T38",
+   "city": "Oklahoma City",
+   "range": "37\u00b0 or below",
+   "side": "no",
+   "contracts": 1,
+   "ask": 95.0,
+   "cost": 0.95,
+   "fee": 0.0,
+   "bought_at": "2027-01-01T17:57:31+00:00",
    "why": "patient offer taken"
   }
  ],
@@ -1141,17 +1285,22 @@
   "KXLOWTOKC-27JAN01-T38": {
    "price": 95.0,
    "hour": 11,
-   "seen": 1798824125.564166
+   "seen": 1798826060.414058
   },
   "KXLOWTSATX-27JAN01-B59.5": {
    "price": 98.0,
    "hour": 11,
-   "seen": 1798823401.938934
+   "seen": 1798826193.210421
   },
   "KXLOWTCHI-27JAN01-B30.5": {
    "price": 98.0,
    "hour": 11,
-   "seen": 1798823709.35039
+   "seen": 1798826025.513023
+  },
+  "KXLOWTNYC-27JAN01-B30.5": {
+   "price": 96.0,
+   "hour": 12,
+   "seen": 1798826251.338915
   }
  },
  "budget": {
@@ -1169,6 +1318,7 @@
   "KXLOWTLAX-26DEC30": 42.09,
   "KXLOWTSATX-27JAN01": 0.53,
   "KXLOWTNYC-27JAN01": 0.85,
-  "KXLOWTOKC-27JAN01": 32.58
+  "KXLOWTOKC-27JAN01": 31.63,
+  "KXLOWTCHI-27JAN01": 0.41
  }
 }
