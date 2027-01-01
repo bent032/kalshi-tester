@@ -1164,7 +1164,13 @@
   }
  ],
  "waiting": [],
- "offers": {},
+ "offers": {
+  "KXLOWTLAX-27JAN01-T56": {
+   "price": 98.0,
+   "hour": 12,
+   "seen": 1798834178.205487
+  }
+ },
  "budget": {
   "KXLOWTNYC-26DEC27": 0.04,
   "KXLOWTAUS-26DEC27": 90.0,
