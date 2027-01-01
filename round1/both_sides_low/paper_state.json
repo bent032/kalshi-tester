@@ -1,6 +1,6 @@
 {
  "start": 1000.0,
- "cash": 763.16,
+ "cash": 760.22,
  "open": [
   {
    "ticker": "KXLOWTNYC-27JAN01-B30.5",
@@ -480,6 +480,30 @@
    "cost": 2.94,
    "fee": 0.0,
    "bought_at": "2027-01-01T16:06:58+00:00",
+   "why": "patient offer taken"
+  },
+  {
+   "ticker": "KXLOWTSATX-27JAN01-B59.5",
+   "city": "San Antonio",
+   "range": "59\u00b0 to 60\u00b0",
+   "side": "no",
+   "contracts": 2,
+   "ask": 98.0,
+   "cost": 1.96,
+   "fee": 0.0,
+   "bought_at": "2027-01-01T16:27:57+00:00",
+   "why": "patient offer taken"
+  },
+  {
+   "ticker": "KXLOWTSATX-27JAN01-B59.5",
+   "city": "San Antonio",
+   "range": "59\u00b0 to 60\u00b0",
+   "side": "no",
+   "contracts": 1,
+   "ask": 98.0,
+   "cost": 0.98,
+   "fee": 0.0,
+   "bought_at": "2027-01-01T16:27:57+00:00",
    "why": "patient offer taken"
   }
  ],
@@ -3482,12 +3506,12 @@
   "KXLOWTNYC-27JAN01-B32.5 yes": {
    "price": 96.0,
    "hour": 11,
-   "seen": 1798819484.585742
+   "seen": 1798820815.35744
   },
   "KXLOWTNYC-27JAN01-B30.5": {
    "price": 96.0,
    "hour": 11,
-   "seen": 1798819568.324299
+   "seen": 1798820741.387807
   },
   "KXLOWTPHX-27JAN01-B49.5 yes": {
    "price": 98.0,
@@ -3497,12 +3521,12 @@
   "KXLOWTPHX-27JAN01-B47.5": {
    "price": 98.0,
    "hour": 9,
-   "seen": 1798819302.151595
+   "seen": 1798820224.490828
   },
   "KXLOWTOKC-27JAN01-T38": {
    "price": 94.0,
    "hour": 10,
-   "seen": 1798819302.151595
+   "seen": 1798820654.741084
   },
   "KXLOWTOKC-27JAN01-B38.5 yes": {
    "price": 93.0,
@@ -3512,12 +3536,12 @@
   "KXLOWTSATX-27JAN01-T60 yes": {
    "price": 96.0,
    "hour": 10,
-   "seen": 1798819302.151595
+   "seen": 1798820630.890776
   },
   "KXLOWTSATX-27JAN01-B59.5": {
    "price": 98.0,
    "hour": 10,
-   "seen": 1798819302.151595
+   "seen": 1798820630.887187
   }
  },
  "budget": {
@@ -3549,7 +3573,7 @@
   "KXLOWTNYC-27JAN01": 0.09,
   "KXLOWTBOS-27JAN01": 90.38,
   "KXLOWTOKC-27JAN01": 0.39,
-  "KXLOWTSATX-27JAN01": 54.13,
+  "KXLOWTSATX-27JAN01": 51.19,
   "KXLOWTPHX-27JAN01": 32.22
  }
 }
