@@ -1,6 +1,6 @@
 {
  "start": 1000.0,
- "cash": 965.55,
+ "cash": 944.43,
  "open": [
   {
    "ticker": "KXLOWTNYC-27JAN01-B30.5",
@@ -216,6 +216,30 @@
    "cost": 4.9,
    "fee": 0.0,
    "bought_at": "2027-01-01T14:13:13+00:00",
+   "why": "patient offer taken"
+  },
+  {
+   "ticker": "KXLOWTNYC-27JAN01-B30.5",
+   "city": "New York",
+   "range": "30\u00b0 to 31\u00b0",
+   "side": "no",
+   "contracts": 13,
+   "ask": 96.0,
+   "cost": 12.48,
+   "fee": 0.0,
+   "bought_at": "2027-01-01T14:23:31+00:00",
+   "why": "patient offer taken"
+  },
+  {
+   "ticker": "KXLOWTNYC-27JAN01-B30.5",
+   "city": "New York",
+   "range": "30\u00b0 to 31\u00b0",
+   "side": "no",
+   "contracts": 9,
+   "ask": 96.0,
+   "cost": 8.64,
+   "fee": 0.0,
+   "bought_at": "2027-01-01T14:23:31+00:00",
    "why": "patient offer taken"
   }
  ],
@@ -3218,12 +3242,12 @@
   "KXLOWTNYC-27JAN01-B32.5 yes": {
    "price": 97.0,
    "hour": 9,
-   "seen": 1798812685.714965
+   "seen": 1798813352.35035
   },
   "KXLOWTNYC-27JAN01-B30.5": {
    "price": 96.0,
    "hour": 9,
-   "seen": 1798812474.70894
+   "seen": 1798813297.318334
   },
   "KXLOWTBOS-27JAN01-B28.5 yes": {
    "price": 98.0,
@@ -3262,7 +3286,7 @@
   "KXLOWTMIN-26DEC31": 0.08,
   "KXLOWTPHX-26DEC31": 93.48,
   "KXLOWTDEN-26DEC31": 0.69,
-  "KXLOWTNYC-27JAN01": 21.21,
+  "KXLOWTNYC-27JAN01": 0.09,
   "KXLOWTBOS-27JAN01": 90.38
  }
 }
