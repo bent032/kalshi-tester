@@ -1,6 +1,6 @@
 {
  "start": 1000.0,
- "cash": 880.01,
+ "cash": 826.43,
  "open": [
   {
    "ticker": "KXLOWTNYC-27JAN01-B30.5",
@@ -168,6 +168,66 @@
    "cost": 1.86,
    "fee": 0.0,
    "bought_at": "2027-01-01T15:35:48+00:00",
+   "why": "patient offer taken"
+  },
+  {
+   "ticker": "KXLOWTNYC-27JAN01-B30.5",
+   "city": "New York",
+   "range": "30\u00b0 to 31\u00b0",
+   "side": "no",
+   "contracts": 1,
+   "ask": 94.0,
+   "cost": 0.94,
+   "fee": 0.0,
+   "bought_at": "2027-01-01T16:33:14+00:00",
+   "why": "patient offer taken"
+  },
+  {
+   "ticker": "KXLOWTNYC-27JAN01-B30.5",
+   "city": "New York",
+   "range": "30\u00b0 to 31\u00b0",
+   "side": "no",
+   "contracts": 3,
+   "ask": 94.0,
+   "cost": 2.82,
+   "fee": 0.0,
+   "bought_at": "2027-01-01T16:33:14+00:00",
+   "why": "patient offer taken"
+  },
+  {
+   "ticker": "KXLOWTNYC-27JAN01-B30.5",
+   "city": "New York",
+   "range": "30\u00b0 to 31\u00b0",
+   "side": "no",
+   "contracts": 4,
+   "ask": 94.0,
+   "cost": 3.76,
+   "fee": 0.0,
+   "bought_at": "2027-01-01T16:33:14+00:00",
+   "why": "patient offer taken"
+  },
+  {
+   "ticker": "KXLOWTNYC-27JAN01-B30.5",
+   "city": "New York",
+   "range": "30\u00b0 to 31\u00b0",
+   "side": "no",
+   "contracts": 48,
+   "ask": 94.0,
+   "cost": 45.12,
+   "fee": 0.0,
+   "bought_at": "2027-01-01T16:33:14+00:00",
+   "why": "patient offer taken"
+  },
+  {
+   "ticker": "KXLOWTNYC-27JAN01-B30.5",
+   "city": "New York",
+   "range": "30\u00b0 to 31\u00b0",
+   "side": "no",
+   "contracts": 1,
+   "ask": 94.0,
+   "cost": 0.94,
+   "fee": 0.0,
+   "bought_at": "2027-01-01T16:33:14+00:00",
    "why": "patient offer taken"
   }
  ],
@@ -756,7 +816,7 @@
   "KXLOWTNYC-27JAN01-B30.5": {
    "price": 94.0,
    "hour": 11,
-   "seen": 1798820877.62269
+   "seen": 1798821000.928452
   }
  },
  "budget": {
@@ -767,7 +827,7 @@
   "KXLOWTHOU-26DEC29": 88.58,
   "KXLOWTDEN-26DEC29": 73.85,
   "KXLOWTATL-26DEC30": 0.17,
-  "KXLOWTNYC-27JAN01": 60.54,
+  "KXLOWTNYC-27JAN01": 6.96,
   "KXLOWTOKC-27JAN01": 0.12
  }
 }
