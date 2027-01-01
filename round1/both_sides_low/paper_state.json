@@ -3415,27 +3415,27 @@
   "KXLOWTNYC-27JAN01-B30.5": {
    "price": 97.0,
    "hour": 10,
-   "seen": 1798817566.675675
+   "seen": 1798818331.049983
   },
   "KXLOWTOKC-27JAN01-T38": {
    "price": 95.0,
    "hour": 9,
-   "seen": 1798817745.417301
+   "seen": 1798818251.552674
   },
   "KXLOWTSATX-27JAN01-T60 yes": {
    "price": 98.0,
    "hour": 9,
-   "seen": 1798815886.240277
+   "seen": 1798817965.963434
   },
   "KXLOWTSATX-27JAN01-B59.5": {
    "price": 98.0,
    "hour": 9,
-   "seen": 1798816350.248613
+   "seen": 1798817974.959992
   },
   "KXLOWTOKC-27JAN01-B38.5 yes": {
    "price": 95.0,
    "hour": 9,
-   "seen": 1798817745.385492
+   "seen": 1798818370.283003
   }
  },
  "budget": {
