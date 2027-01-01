@@ -1,7 +1,19 @@
 {
  "start": 1000.0,
- "cash": 1146.55,
- "open": [],
+ "cash": 914.74,
+ "open": [
+  {
+   "ticker": "KXBTCD-27JAN0117-T48499.99",
+   "range": "$48,500 or above",
+   "side": "yes",
+   "contracts": 276,
+   "price": 83.0,
+   "cost": 229.08,
+   "fee": 2.73,
+   "bought_at": "2027-01-01T16:00:00+00:00",
+   "minutes_left": 360
+  }
+ ],
  "trades": [
   {
    "ticker": "KXBTCD-26DEC2817-T47999.99",
