@@ -3758,17 +3758,22 @@
   "KXLOWTCHI-27JAN01-B34.5 yes": {
    "price": 95.0,
    "hour": 13,
-   "seen": 1798830188.447286
+   "seen": 1798830451.004746
   },
   "KXLOWTOKC-27JAN01-B38.5 yes": {
    "price": 95.0,
    "hour": 13,
-   "seen": 1798830188.447286
+   "seen": 1798831342.721633
   },
   "KXLOWTSATX-27JAN01-T60 yes": {
    "price": 94.0,
    "hour": 13,
    "seen": 1798830188.447286
+  },
+  "KXLOWTLAX-27JAN01-T56": {
+   "price": 98.0,
+   "hour": 11,
+   "seen": 1798832033.011872
   }
  },
  "budget": {
