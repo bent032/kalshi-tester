@@ -1284,23 +1284,13 @@
  "offers": {
   "KXLOWTOKC-27JAN01-T38": {
    "price": 95.0,
-   "hour": 11,
-   "seen": 1798826060.414058
+   "hour": 12,
+   "seen": 1798826574.963652
   },
   "KXLOWTSATX-27JAN01-B59.5": {
-   "price": 98.0,
-   "hour": 11,
-   "seen": 1798826193.210421
-  },
-  "KXLOWTCHI-27JAN01-B30.5": {
-   "price": 98.0,
-   "hour": 11,
-   "seen": 1798826025.513023
-  },
-  "KXLOWTNYC-27JAN01-B30.5": {
-   "price": 96.0,
+   "price": 97.0,
    "hour": 12,
-   "seen": 1798826251.338915
+   "seen": 1798826574.963652
   }
  },
  "budget": {
