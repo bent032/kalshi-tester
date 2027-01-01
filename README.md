@@ -15,4 +15,4 @@ Updated 2027-01-01 20:34 UTC
 | hour_hot | $1,029.42 | $+29.42 | 52 | 47 | 0 |
 | hour_safe | $983.38 | $-16.62 | 107 | 103 | 0 |
 
-Bitcoin prices: Coinbase, 350 minutes, latest $49,046.91, read 2027-01-01 19:56 UTC
+Bitcoin prices: Coinbase, 350 minutes, latest $48,856.28, read 2027-01-01 20:34 UTC
