@@ -1,6 +1,6 @@
 {
  "start": 1000.0,
- "cash": 946.58,
+ "cash": 925.68,
  "open": [
   {
    "ticker": "KXLOWTNYC-27JAN01-B30.5",
@@ -204,6 +204,66 @@
    "cost": 7.68,
    "fee": 0.0,
    "bought_at": "2027-01-01T14:23:31+00:00",
+   "why": "patient offer taken"
+  },
+  {
+   "ticker": "KXLOWTOKC-27JAN01-T38",
+   "city": "Oklahoma City",
+   "range": "37\u00b0 or below",
+   "side": "no",
+   "contracts": 2,
+   "ask": 95.0,
+   "cost": 1.9,
+   "fee": 0.0,
+   "bought_at": "2027-01-01T15:09:58+00:00",
+   "why": "patient offer taken"
+  },
+  {
+   "ticker": "KXLOWTOKC-27JAN01-T38",
+   "city": "Oklahoma City",
+   "range": "37\u00b0 or below",
+   "side": "no",
+   "contracts": 2,
+   "ask": 95.0,
+   "cost": 1.9,
+   "fee": 0.0,
+   "bought_at": "2027-01-01T15:09:58+00:00",
+   "why": "patient offer taken"
+  },
+  {
+   "ticker": "KXLOWTOKC-27JAN01-T38",
+   "city": "Oklahoma City",
+   "range": "37\u00b0 or below",
+   "side": "no",
+   "contracts": 7,
+   "ask": 95.0,
+   "cost": 6.65,
+   "fee": 0.0,
+   "bought_at": "2027-01-01T15:09:58+00:00",
+   "why": "patient offer taken"
+  },
+  {
+   "ticker": "KXLOWTOKC-27JAN01-T38",
+   "city": "Oklahoma City",
+   "range": "37\u00b0 or below",
+   "side": "no",
+   "contracts": 1,
+   "ask": 95.0,
+   "cost": 0.95,
+   "fee": 0.0,
+   "bought_at": "2027-01-01T15:09:58+00:00",
+   "why": "patient offer taken"
+  },
+  {
+   "ticker": "KXLOWTOKC-27JAN01-T38",
+   "city": "Oklahoma City",
+   "range": "37\u00b0 or below",
+   "side": "no",
+   "contracts": 10,
+   "ask": 95.0,
+   "cost": 9.5,
+   "fee": 0.0,
+   "bought_at": "2027-01-01T15:09:58+00:00",
    "why": "patient offer taken"
   }
  ],
@@ -2412,7 +2472,7 @@
   "KXLOWTOKC-27JAN01-T38": {
    "price": 95.0,
    "hour": 9,
-   "seen": 1798815886.240277
+   "seen": 1798816126.579581
   },
   "KXLOWTSATX-27JAN01-B59.5": {
    "price": 98.0,
@@ -2443,6 +2503,7 @@
   "KXLOWTLAX-26DEC30": 34.5,
   "KXLOWTMIN-26DEC31": 0.57,
   "KXLOWTDEN-26DEC31": 0.36,
-  "KXLOWTNYC-27JAN01": 0.48
+  "KXLOWTNYC-27JAN01": 0.48,
+  "KXLOWTOKC-27JAN01": 73.76
  }
 }
