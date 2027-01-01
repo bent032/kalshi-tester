@@ -865,15 +865,20 @@
  ],
  "waiting": [],
  "offers": {
-  "KXLOWTNYC-27JAN01-B30.5": {
-   "price": 97.0,
-   "hour": 10,
-   "seen": 1798818589.022673
+  "KXLOWTPHX-27JAN01-B47.5": {
+   "price": 98.0,
+   "hour": 9,
+   "seen": 1798819302.151595
   },
   "KXLOWTSATX-27JAN01-B59.5": {
    "price": 98.0,
-   "hour": 9,
-   "seen": 1798818478.971837
+   "hour": 10,
+   "seen": 1798819302.151595
+  },
+  "KXLOWTNYC-27JAN01-B30.5": {
+   "price": 97.0,
+   "hour": 11,
+   "seen": 1798819618.999878
   }
  },
  "budget": {

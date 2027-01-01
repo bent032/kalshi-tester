@@ -1,6 +1,6 @@
 {
  "start": 1000.0,
- "cash": 812.16,
+ "cash": 763.16,
  "open": [
   {
    "ticker": "KXLOWTNYC-27JAN01-B30.5",
@@ -432,6 +432,54 @@
    "cost": 0.98,
    "fee": 0.0,
    "bought_at": "2027-01-01T15:51:25+00:00",
+   "why": "patient offer taken"
+  },
+  {
+   "ticker": "KXLOWTPHX-27JAN01-B49.5",
+   "city": "Phoenix",
+   "range": "49\u00b0 to 50\u00b0",
+   "side": "yes",
+   "contracts": 12,
+   "ask": 98.0,
+   "cost": 11.76,
+   "fee": 0.0,
+   "bought_at": "2027-01-01T16:06:58+00:00",
+   "why": "patient offer taken"
+  },
+  {
+   "ticker": "KXLOWTPHX-27JAN01-B49.5",
+   "city": "Phoenix",
+   "range": "49\u00b0 to 50\u00b0",
+   "side": "yes",
+   "contracts": 25,
+   "ask": 98.0,
+   "cost": 24.5,
+   "fee": 0.0,
+   "bought_at": "2027-01-01T16:06:58+00:00",
+   "why": "patient offer taken"
+  },
+  {
+   "ticker": "KXLOWTPHX-27JAN01-B49.5",
+   "city": "Phoenix",
+   "range": "49\u00b0 to 50\u00b0",
+   "side": "yes",
+   "contracts": 10,
+   "ask": 98.0,
+   "cost": 9.8,
+   "fee": 0.0,
+   "bought_at": "2027-01-01T16:06:58+00:00",
+   "why": "patient offer taken"
+  },
+  {
+   "ticker": "KXLOWTPHX-27JAN01-B49.5",
+   "city": "Phoenix",
+   "range": "49\u00b0 to 50\u00b0",
+   "side": "yes",
+   "contracts": 3,
+   "ask": 98.0,
+   "cost": 2.94,
+   "fee": 0.0,
+   "bought_at": "2027-01-01T16:06:58+00:00",
    "why": "patient offer taken"
   }
  ],
@@ -3432,34 +3480,44 @@
  "waiting": [],
  "offers": {
   "KXLOWTNYC-27JAN01-B32.5 yes": {
-   "price": 95.0,
-   "hour": 10,
-   "seen": 1798818438.711268
+   "price": 96.0,
+   "hour": 11,
+   "seen": 1798819484.585742
   },
   "KXLOWTNYC-27JAN01-B30.5": {
-   "price": 97.0,
-   "hour": 10,
-   "seen": 1798818589.022673
+   "price": 96.0,
+   "hour": 11,
+   "seen": 1798819568.324299
   },
-  "KXLOWTOKC-27JAN01-T38": {
-   "price": 95.0,
-   "hour": 9,
-   "seen": 1798818251.552674
-  },
-  "KXLOWTSATX-27JAN01-T60 yes": {
+  "KXLOWTPHX-27JAN01-B49.5 yes": {
    "price": 98.0,
    "hour": 9,
-   "seen": 1798818568.730961
+   "seen": 1798819450.036845
+  },
+  "KXLOWTPHX-27JAN01-B47.5": {
+   "price": 98.0,
+   "hour": 9,
+   "seen": 1798819302.151595
+  },
+  "KXLOWTOKC-27JAN01-T38": {
+   "price": 94.0,
+   "hour": 10,
+   "seen": 1798819302.151595
+  },
+  "KXLOWTOKC-27JAN01-B38.5 yes": {
+   "price": 93.0,
+   "hour": 10,
+   "seen": 1798819302.151595
+  },
+  "KXLOWTSATX-27JAN01-T60 yes": {
+   "price": 96.0,
+   "hour": 10,
+   "seen": 1798819302.151595
   },
   "KXLOWTSATX-27JAN01-B59.5": {
    "price": 98.0,
-   "hour": 9,
-   "seen": 1798818478.971837
-  },
-  "KXLOWTOKC-27JAN01-B38.5 yes": {
-   "price": 95.0,
-   "hour": 9,
-   "seen": 1798818370.283003
+   "hour": 10,
+   "seen": 1798819302.151595
   }
  },
  "budget": {
@@ -3491,6 +3549,7 @@
   "KXLOWTNYC-27JAN01": 0.09,
   "KXLOWTBOS-27JAN01": 90.38,
   "KXLOWTOKC-27JAN01": 0.39,
-  "KXLOWTSATX-27JAN01": 54.13
+  "KXLOWTSATX-27JAN01": 54.13,
+  "KXLOWTPHX-27JAN01": 32.22
  }
 }
