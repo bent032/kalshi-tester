@@ -1,6 +1,6 @@
 {
  "start": 1000.0,
- "cash": 779.03,
+ "cash": 727.09,
  "open": [
   {
    "ticker": "KXLOWTNYC-27JAN01-B30.5",
@@ -444,6 +444,42 @@
    "cost": 2.94,
    "fee": 0.0,
    "bought_at": "2027-01-01T16:38:29+00:00",
+   "why": "patient offer taken"
+  },
+  {
+   "ticker": "KXLOWTSATX-27JAN01-B59.5",
+   "city": "San Antonio",
+   "range": "59\u00b0 to 60\u00b0",
+   "side": "no",
+   "contracts": 30,
+   "ask": 98.0,
+   "cost": 29.4,
+   "fee": 0.0,
+   "bought_at": "2027-01-01T17:09:53+00:00",
+   "why": "patient offer taken"
+  },
+  {
+   "ticker": "KXLOWTSATX-27JAN01-B59.5",
+   "city": "San Antonio",
+   "range": "59\u00b0 to 60\u00b0",
+   "side": "no",
+   "contracts": 10,
+   "ask": 98.0,
+   "cost": 9.8,
+   "fee": 0.0,
+   "bought_at": "2027-01-01T17:09:53+00:00",
+   "why": "patient offer taken"
+  },
+  {
+   "ticker": "KXLOWTSATX-27JAN01-B59.5",
+   "city": "San Antonio",
+   "range": "59\u00b0 to 60\u00b0",
+   "side": "no",
+   "contracts": 13,
+   "ask": 98.0,
+   "cost": 12.74,
+   "fee": 0.0,
+   "bought_at": "2027-01-01T17:09:53+00:00",
    "why": "patient offer taken"
   }
  ],
@@ -2645,24 +2681,24 @@
  "waiting": [],
  "offers": {
   "KXLOWTNYC-27JAN01-B30.5": {
-   "price": 96.0,
-   "hour": 11,
-   "seen": 1798821410.589307
+   "price": 93.0,
+   "hour": 12,
+   "seen": 1798823280.212323
   },
-  "KXLOWTPHX-27JAN01-B47.5": {
-   "price": 98.0,
+  "KXLOWTLAX-27JAN01-T56": {
+   "price": 96.0,
    "hour": 9,
-   "seen": 1798821497.775931
+   "seen": 1798823072.162218
   },
   "KXLOWTOKC-27JAN01-T38": {
-   "price": 94.0,
-   "hour": 10,
-   "seen": 1798820654.741084
+   "price": 95.0,
+   "hour": 11,
+   "seen": 1798823343.485154
   },
   "KXLOWTSATX-27JAN01-B59.5": {
    "price": 98.0,
-   "hour": 10,
-   "seen": 1798820630.887187
+   "hour": 11,
+   "seen": 1798823401.938934
   }
  },
  "budget": {
@@ -2690,7 +2726,7 @@
   "KXLOWTDEN-26DEC31": 0.36,
   "KXLOWTNYC-27JAN01": 0.48,
   "KXLOWTOKC-27JAN01": 0.61,
-  "KXLOWTSATX-27JAN01": 52.39,
+  "KXLOWTSATX-27JAN01": 0.45,
   "KXLOWTPHX-27JAN01": 47.92
  }
 }
