@@ -1,44 +1,7 @@
 {
  "start": 1000.0,
- "cash": 928.13,
- "open": [
-  {
-   "ticker": "KXLOWTDEN-26DEC31-T27",
-   "city": "Denver",
-   "range": "26\u00b0 or below",
-   "side": "no",
-   "contracts": 49,
-   "ask": 97.0,
-   "cost": 47.53,
-   "fee": 0.0,
-   "bought_at": "2026-12-31T16:32:43+00:00",
-   "why": "patient offer taken"
-  },
-  {
-   "ticker": "KXLOWTDEN-26DEC31-T27",
-   "city": "Denver",
-   "range": "26\u00b0 or below",
-   "side": "no",
-   "contracts": 35,
-   "ask": 97.0,
-   "cost": 33.95,
-   "fee": 0.0,
-   "bought_at": "2026-12-31T16:43:10+00:00",
-   "why": "patient offer taken"
-  },
-  {
-   "ticker": "KXLOWTDEN-26DEC31-T27",
-   "city": "Denver",
-   "range": "26\u00b0 or below",
-   "side": "no",
-   "contracts": 10,
-   "ask": 97.0,
-   "cost": 9.7,
-   "fee": 0.0,
-   "bought_at": "2026-12-31T16:43:10+00:00",
-   "why": "patient offer taken"
-  }
- ],
+ "cash": 1022.13,
+ "open": [],
  "trades": [
   {
    "ticker": "KXLOWTNYC-26DEC27-B32.5",
@@ -702,6 +665,57 @@
    "settled_at": "2027-01-01T13:06:29+00:00",
    "pnl": 2.19,
    "balance_after": 1019.31
+  },
+  {
+   "ticker": "KXLOWTDEN-26DEC31-T27",
+   "city": "Denver",
+   "range": "26\u00b0 or below",
+   "side": "no",
+   "contracts": 49,
+   "ask": 97.0,
+   "cost": 47.53,
+   "fee": 0.0,
+   "bought_at": "2026-12-31T16:32:43+00:00",
+   "why": "patient offer taken",
+   "result": "no",
+   "official_high": "28.00",
+   "settled_at": "2027-01-01T14:02:43+00:00",
+   "pnl": 1.47,
+   "balance_after": 1020.78
+  },
+  {
+   "ticker": "KXLOWTDEN-26DEC31-T27",
+   "city": "Denver",
+   "range": "26\u00b0 or below",
+   "side": "no",
+   "contracts": 35,
+   "ask": 97.0,
+   "cost": 33.95,
+   "fee": 0.0,
+   "bought_at": "2026-12-31T16:43:10+00:00",
+   "why": "patient offer taken",
+   "result": "no",
+   "official_high": "28.00",
+   "settled_at": "2027-01-01T14:02:43+00:00",
+   "pnl": 1.05,
+   "balance_after": 1021.83
+  },
+  {
+   "ticker": "KXLOWTDEN-26DEC31-T27",
+   "city": "Denver",
+   "range": "26\u00b0 or below",
+   "side": "no",
+   "contracts": 10,
+   "ask": 97.0,
+   "cost": 9.7,
+   "fee": 0.0,
+   "bought_at": "2026-12-31T16:43:10+00:00",
+   "why": "patient offer taken",
+   "result": "no",
+   "official_high": "28.00",
+   "settled_at": "2027-01-01T14:02:43+00:00",
+   "pnl": 0.3,
+   "balance_after": 1022.13
   }
  ],
  "waiting": [],
