@@ -1,6 +1,6 @@
 {
  "start": 1000.0,
- "cash": 889.42,
+ "cash": 816.27,
  "open": [
   {
    "ticker": "KXLOWTNYC-27JAN01-B30.5",
@@ -300,6 +300,66 @@
    "cost": 8.82,
    "fee": 0.0,
    "bought_at": "2027-01-01T15:15:07+00:00",
+   "why": "patient offer taken"
+  },
+  {
+   "ticker": "KXLOWTOKC-27JAN01-T38",
+   "city": "Oklahoma City",
+   "range": "37\u00b0 or below",
+   "side": "no",
+   "contracts": 2,
+   "ask": 95.0,
+   "cost": 1.9,
+   "fee": 0.0,
+   "bought_at": "2027-01-01T15:35:48+00:00",
+   "why": "patient offer taken"
+  },
+  {
+   "ticker": "KXLOWTOKC-27JAN01-T38",
+   "city": "Oklahoma City",
+   "range": "37\u00b0 or below",
+   "side": "no",
+   "contracts": 2,
+   "ask": 95.0,
+   "cost": 1.9,
+   "fee": 0.0,
+   "bought_at": "2027-01-01T15:35:48+00:00",
+   "why": "patient offer taken"
+  },
+  {
+   "ticker": "KXLOWTOKC-27JAN01-T38",
+   "city": "Oklahoma City",
+   "range": "37\u00b0 or below",
+   "side": "no",
+   "contracts": 10,
+   "ask": 95.0,
+   "cost": 9.5,
+   "fee": 0.0,
+   "bought_at": "2027-01-01T15:35:48+00:00",
+   "why": "patient offer taken"
+  },
+  {
+   "ticker": "KXLOWTOKC-27JAN01-T38",
+   "city": "Oklahoma City",
+   "range": "37\u00b0 or below",
+   "side": "no",
+   "contracts": 50,
+   "ask": 95.0,
+   "cost": 47.5,
+   "fee": 0.0,
+   "bought_at": "2027-01-01T15:35:48+00:00",
+   "why": "patient offer taken"
+  },
+  {
+   "ticker": "KXLOWTOKC-27JAN01-T38",
+   "city": "Oklahoma City",
+   "range": "37\u00b0 or below",
+   "side": "no",
+   "contracts": 13,
+   "ask": 95.0,
+   "cost": 12.35,
+   "fee": 0.0,
+   "bought_at": "2027-01-01T15:35:48+00:00",
    "why": "patient offer taken"
   }
  ],
@@ -2503,12 +2563,12 @@
   "KXLOWTNYC-27JAN01-B30.5": {
    "price": 97.0,
    "hour": 10,
-   "seen": 1798817145.333067
+   "seen": 1798817566.675675
   },
   "KXLOWTOKC-27JAN01-T38": {
    "price": 95.0,
    "hour": 9,
-   "seen": 1798817435.966665
+   "seen": 1798817745.417301
   },
   "KXLOWTSATX-27JAN01-B59.5": {
    "price": 98.0,
@@ -2540,7 +2600,7 @@
   "KXLOWTMIN-26DEC31": 0.57,
   "KXLOWTDEN-26DEC31": 0.36,
   "KXLOWTNYC-27JAN01": 0.48,
-  "KXLOWTOKC-27JAN01": 73.76,
+  "KXLOWTOKC-27JAN01": 0.61,
   "KXLOWTSATX-27JAN01": 56.31
  }
 }

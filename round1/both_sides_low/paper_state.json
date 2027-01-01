@@ -1,6 +1,6 @@
 {
  "start": 1000.0,
- "cash": 886.32,
+ "cash": 814.12,
  "open": [
   {
    "ticker": "KXLOWTNYC-27JAN01-B30.5",
@@ -348,6 +348,66 @@
    "cost": 0.95,
    "fee": 0.0,
    "bought_at": "2027-01-01T15:25:28+00:00",
+   "why": "patient offer taken"
+  },
+  {
+   "ticker": "KXLOWTOKC-27JAN01-T38",
+   "city": "Oklahoma City",
+   "range": "37\u00b0 or below",
+   "side": "no",
+   "contracts": 2,
+   "ask": 95.0,
+   "cost": 1.9,
+   "fee": 0.0,
+   "bought_at": "2027-01-01T15:35:48+00:00",
+   "why": "patient offer taken"
+  },
+  {
+   "ticker": "KXLOWTOKC-27JAN01-T38",
+   "city": "Oklahoma City",
+   "range": "37\u00b0 or below",
+   "side": "no",
+   "contracts": 2,
+   "ask": 95.0,
+   "cost": 1.9,
+   "fee": 0.0,
+   "bought_at": "2027-01-01T15:35:48+00:00",
+   "why": "patient offer taken"
+  },
+  {
+   "ticker": "KXLOWTOKC-27JAN01-T38",
+   "city": "Oklahoma City",
+   "range": "37\u00b0 or below",
+   "side": "no",
+   "contracts": 10,
+   "ask": 95.0,
+   "cost": 9.5,
+   "fee": 0.0,
+   "bought_at": "2027-01-01T15:35:48+00:00",
+   "why": "patient offer taken"
+  },
+  {
+   "ticker": "KXLOWTOKC-27JAN01-T38",
+   "city": "Oklahoma City",
+   "range": "37\u00b0 or below",
+   "side": "no",
+   "contracts": 50,
+   "ask": 95.0,
+   "cost": 47.5,
+   "fee": 0.0,
+   "bought_at": "2027-01-01T15:35:48+00:00",
+   "why": "patient offer taken"
+  },
+  {
+   "ticker": "KXLOWTOKC-27JAN01-T38",
+   "city": "Oklahoma City",
+   "range": "37\u00b0 or below",
+   "side": "no",
+   "contracts": 12,
+   "ask": 95.0,
+   "cost": 11.4,
+   "fee": 0.0,
+   "bought_at": "2027-01-01T15:35:48+00:00",
    "why": "patient offer taken"
   }
  ],
@@ -3355,12 +3415,12 @@
   "KXLOWTNYC-27JAN01-B30.5": {
    "price": 97.0,
    "hour": 10,
-   "seen": 1798817145.333067
+   "seen": 1798817566.675675
   },
   "KXLOWTOKC-27JAN01-T38": {
    "price": 95.0,
    "hour": 9,
-   "seen": 1798817435.966665
+   "seen": 1798817745.417301
   },
   "KXLOWTSATX-27JAN01-T60 yes": {
    "price": 98.0,
@@ -3375,7 +3435,7 @@
   "KXLOWTOKC-27JAN01-B38.5 yes": {
    "price": 95.0,
    "hour": 9,
-   "seen": 1798817435.968473
+   "seen": 1798817745.385492
   }
  },
  "budget": {
@@ -3406,7 +3466,7 @@
   "KXLOWTDEN-26DEC31": 0.69,
   "KXLOWTNYC-27JAN01": 0.09,
   "KXLOWTBOS-27JAN01": 90.38,
-  "KXLOWTOKC-27JAN01": 72.59,
+  "KXLOWTOKC-27JAN01": 0.39,
   "KXLOWTSATX-27JAN01": 56.09
  }
 }
