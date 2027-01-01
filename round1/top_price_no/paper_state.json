@@ -1,6 +1,6 @@
 {
  "start": 1000.0,
- "cash": 917.97,
+ "cash": 886.92,
  "open": [
   {
    "ticker": "KXLOWTSATX-27JAN01-B59.5",
@@ -108,6 +108,42 @@
    "cost": 8.73,
    "fee": 0.0,
    "bought_at": "2027-01-01T15:46:10+00:00",
+   "why": "patient offer taken"
+  },
+  {
+   "ticker": "KXLOWTNYC-27JAN01-B30.5",
+   "city": "New York",
+   "range": "30\u00b0 to 31\u00b0",
+   "side": "no",
+   "contracts": 3,
+   "ask": 97.0,
+   "cost": 2.91,
+   "fee": 0.0,
+   "bought_at": "2027-01-01T15:51:25+00:00",
+   "why": "patient offer taken"
+  },
+  {
+   "ticker": "KXLOWTNYC-27JAN01-B30.5",
+   "city": "New York",
+   "range": "30\u00b0 to 31\u00b0",
+   "side": "no",
+   "contracts": 28,
+   "ask": 97.0,
+   "cost": 27.16,
+   "fee": 0.0,
+   "bought_at": "2027-01-01T15:51:25+00:00",
+   "why": "patient offer taken"
+  },
+  {
+   "ticker": "KXLOWTSATX-27JAN01-B59.5",
+   "city": "San Antonio",
+   "range": "59\u00b0 to 60\u00b0",
+   "side": "no",
+   "contracts": 1,
+   "ask": 98.0,
+   "cost": 0.98,
+   "fee": 0.0,
+   "bought_at": "2027-01-01T15:51:25+00:00",
    "why": "patient offer taken"
   }
  ],
@@ -832,12 +868,12 @@
   "KXLOWTNYC-27JAN01-B30.5": {
    "price": 97.0,
    "hour": 10,
-   "seen": 1798818331.049983
+   "seen": 1798818589.022673
   },
   "KXLOWTSATX-27JAN01-B59.5": {
    "price": 98.0,
    "hour": 9,
-   "seen": 1798817974.959992
+   "seen": 1798818478.971837
   }
  },
  "budget": {
@@ -857,7 +893,7 @@
   "KXLOWTDEN-26DEC30": 0.47,
   "KXLOWTMIN-26DEC31": 0.74,
   "KXLOWTDEN-26DEC31": 0.35,
-  "KXLOWTSATX-27JAN01": 65.95,
-  "KXLOWTNYC-27JAN01": 30.69
+  "KXLOWTSATX-27JAN01": 64.97,
+  "KXLOWTNYC-27JAN01": 0.62
  }
 }
