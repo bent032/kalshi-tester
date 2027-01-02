@@ -1,6 +1,6 @@
 # BTC hourly and daily paper bot
 
-Updated 2027-01-02 02:35 UTC
+Updated 2027-01-02 03:02 UTC
 
 | Strat | Balance | Total profit | Settled | Won | Open bets |
 |---|---|---|---|---|---|
@@ -11,8 +11,8 @@ Updated 2027-01-02 02:35 UTC
 | hour_hot | $1,074.64 | $+74.64 | 55 | 50 | 0 |
 | day_safe | $1,057.33 | $+57.33 | 5 | 5 | 0 |
 | day_two_ways | $1,040.50 | $+40.50 | 5 | 4 | 0 |
-| hour_safe | $1,003.42 | $+3.42 | 112 | 108 | 1 |
+| hour_safe | $1,006.51 | $+6.51 | 113 | 109 | 0 |
 | day_calm | $930.98 | $-69.02 | 5 | 4 | 0 |
 | day_favorite | $914.74 | $-85.26 | 5 | 4 | 0 |
 
-Bitcoin prices: Coinbase, 350 minutes, latest $47,197.64, read 2027-01-02 02:35 UTC
+Bitcoin prices: Coinbase, 350 minutes, latest $47,198.27, read 2027-01-02 02:54 UTC
