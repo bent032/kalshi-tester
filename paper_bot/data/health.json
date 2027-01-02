@@ -1,32 +1,33 @@
 {
-  "run_started": "2027-01-01T21:28:33+00:00",
-  "run_ended": "2027-01-02T02:58:33+00:00",
+  "run_started": "2027-01-02T02:59:14+00:00",
+  "run_ended": "2027-01-02T08:29:14+00:00",
   "kalshi": {
-    "ticks": 79166,
-    "book_reads": 90460,
-    "live_reads": 77345,
+    "ticks": 79171,
+    "book_reads": 90826,
+    "live_reads": 77585,
     "book_errors": 0,
-    "live_share": 0.855,
+    "errors_printed": 1,
+    "live_share": 0.854,
     "avg_book_age_s": 0.03,
-    "last_error": null,
+    "last_error": "markets KXBTC15M: [Errno 32] Broken pipe",
     "batch_order_books_allowed": true,
-    "kalshi_requests": 82028,
-    "avg_request_ms": 22
+    "kalshi_requests": 82239,
+    "avg_request_ms": 26
   },
   "reaction": {
-    "checks": 79166,
+    "checks": 79171,
     "ms_between_checks_typical": 250,
     "ms_between_checks_p99": 250,
-    "ms_between_checks_worst": 709,
-    "ms_work_typical": 22,
-    "ms_work_p99": 48,
-    "checks_started_early_by_coin_jump": 8
+    "ms_between_checks_worst": 252,
+    "ms_work_typical": 26,
+    "ms_work_p99": 53,
+    "checks_started_early_by_coin_jump": 9
   },
   "strategy_waits_no_live_prices": 0,
   "coinbase_stream": {
-    "messages": 353091,
+    "messages": 177741,
     "connected_at_end": true,
-    "connects": 1
+    "connects": 3
   },
   "coin_price_failures": 0
 }
