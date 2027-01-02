@@ -11,8 +11,8 @@ Updated 2027-01-02 07:34 UTC
 | hour_hot | $1,078.78 | $+78.78 | 56 | 51 | 0 |
 | day_safe | $1,057.33 | $+57.33 | 5 | 5 | 0 |
 | day_two_ways | $1,040.50 | $+40.50 | 5 | 4 | 0 |
-| hour_safe | $1,020.10 | $+20.10 | 117 | 113 | 0 |
+| hour_safe | $1,019.74 | $+19.74 | 117 | 113 | 1 |
 | day_calm | $930.98 | $-69.02 | 5 | 4 | 0 |
 | day_favorite | $914.74 | $-85.26 | 5 | 4 | 0 |
 
-Bitcoin prices: Coinbase, 350 minutes, latest $46,850.16, read 2027-01-02 06:55 UTC
+Bitcoin prices: Coinbase, 349 minutes, latest $46,816.96, read 2027-01-02 07:34 UTC
