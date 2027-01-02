@@ -15,4 +15,4 @@ Updated 2027-01-02 02:04 UTC
 | day_calm | $930.98 | $-69.02 | 5 | 4 | 0 |
 | day_favorite | $914.74 | $-85.26 | 5 | 4 | 0 |
 
-Bitcoin prices: Coinbase, 350 minutes, latest $47,137.46, read 2027-01-02 01:56 UTC
+Bitcoin prices: Coinbase, 350 minutes, latest $47,174.43, read 2027-01-02 02:04 UTC
